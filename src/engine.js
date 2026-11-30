@@ -1200,15 +1200,25 @@ const Comput = (() => {
     const { x, y, ux, uy, half, shape, n } = res;
     const c = [], l = [];
     if (mode === 'compact') {
-      for (let i = 0; i < n; i++) {
-        if (shape[i] === 0) c.push(`M${f(x[i] * k)} ${f(y[i] * k)}h.01`);
-        else if (shape[i] === 1) {
-          const hx = ux[i] * half[i] * k, hy = uy[i] * half[i] * k;
-          l.push(`M${f(x[i] * k - hx)} ${f(y[i] * k - hy)}l${f(2 * hx)} ${f(2 * hy)}`);
+      // Compact: whole-number units of a tenth of a mark, marks ordered in bands across the
+      // image and each one written relative to the last. Same picture, about half the bytes.
+      const u = res.grain / 10, band = res.grain * 6;
+      const idx = []; for (let i = 0; i < n; i++) if (shape[i] === 0 || shape[i] === 1) idx.push(i);
+      idx.sort((a, b) => { const ba = Math.floor(y[a] / band), bb = Math.floor(y[b] / band); return ba - bb || (ba % 2 ? x[b] - x[a] : x[a] - x[b]); });
+      const num = (v, first) => (v < 0 || first ? '' + v : ' ' + v);
+      let cx = 0, cy = 0, lx = 0, ly = 0;
+      for (const i of idx) {
+        const X = Math.round(x[i] / u), Y = Math.round(y[i] / u);
+        if (shape[i] === 0) { c.push((c.length ? 'm' : 'M') + num(X - cx, true) + num(Y - cy) + 'h.1z'); cx = X; cy = Y; }   // z: back to the dot's own point
+        else {
+          const hx = Math.round((ux[i] * half[i]) / u), hy = Math.round((uy[i] * half[i]) / u);
+          l.push((l.length ? 'm' : 'M') + num(X - hx - lx, true) + num(Y - hy - ly) + 'l' + num(2 * hx, true) + num(2 * hy));
+          lx = X + hx; ly = Y + hy;
         }
       }
-      return (c.length ? `<path fill="none" stroke="${col}" stroke-width="${r2(res.grain * k)}" stroke-linecap="round" d="${c.join('')}"/>` : '') +
-        (l.length ? `<path fill="none" stroke="${col}" stroke-width="${r2(res.lw * k)}" stroke-linecap="round" d="${l.join('')}"/>` : '');
+      return `<g transform="scale(${+(u * k).toPrecision(6)})">` +
+        (c.length ? `<path fill="none" stroke="${col}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" d="${c.join('')}"/>` : '') +
+        (l.length ? `<path fill="none" stroke="${col}" stroke-width="${r2(res.lw / u)}" stroke-linecap="round" d="${l.join('')}"/>` : '') + '</g>';
     }
     const rr = r2(res.rad * k);
     for (let i = 0; i < n; i++) {

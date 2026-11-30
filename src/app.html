@@ -241,7 +241,7 @@ textarea.ask:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px
         <ol class="steps"><li>Set the size</li><li>Choose a colourway</li><li>Export SVG or PNG</li></ol>
         <div class="group-t">Colourway</div>
         <div class="chips" id="logoChips"></div>
-        <p class="sub" style="margin:0">Above 512 px, export SVG (For web) or PNG.</p>
+        <p class="sub" style="margin:0">Above 512 px, PNG is the lighter file.</p>
       </section>
 
       <section class="mod" data-nologo>
@@ -1569,7 +1569,7 @@ textarea.ask:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px
     $('size').max = SIZE_MAX();
     document.querySelectorAll('[data-nologo]').forEach((el) => { el.hidden = logo; });
     $('modeSeg').querySelector('[data-v="motion"]').hidden = logo;
-    $('modeSeg').hidden = $('shuffle').hidden = logo;   // the Logo tab is standardised: one logo, one arrangement
+    $('modeSeg').hidden = $('shuffle').hidden = $('fmtSeg').hidden = logo;   // the Logo tab is standardised: one logo, one arrangement
     $('clustering').checked = p.clustering; $('seed').value = p.seed;
     document.querySelectorAll('[data-src]').forEach((el) => { el.hidden = !el.dataset.src.split(' ').includes(p.source); });
     $('sizeLab').textContent = p.source === 'sphere' || p.source === 'logo' ? 'Size' : 'Width';
@@ -1816,7 +1816,7 @@ textarea.ask:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px
   $('export').addEventListener('click', async () => {
     busy(true, 'Preparing SVG');
     const [r] = await fullResults([p.size]); busy(false, 'Ready');
-    saveFile(`comput-${fileKind()}-${r.width}x${r.height}-seed${eng().seed}${ui.fmt === 'compact' ? '-web' : ''}.svg`, Comput.svg(r, eng(), ui.fmt));
+    saveFile(`comput-${fileKind()}-${r.width}x${r.height}-seed${eng().seed}${ui.fmt === 'compact' && p.source !== 'logo' ? '-web' : ''}.svg`, Comput.svg(r, eng(), p.source === 'logo' ? 'compact' : ui.fmt));
   });
   // ---------- PNG, any size: drawn in strips of rows and streamed into the file, so a 10K logo
   // never needs one giant canvas (Safari caps a canvas at about 16 million pixels) ----------
