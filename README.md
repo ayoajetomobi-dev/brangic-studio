@@ -26,3 +26,29 @@ Generator for the brand's 0/1 graphics: circles are 0s, pills are 1s. Output is 
 - `src/build.sh` puts the engine into the page and writes `docs/comput/index.html` (served by GitHub Pages) and `comput.html` (the Claude artifact version).
 
 After editing anything in `src/`, run `src/build.sh`, then commit and push. Pages republishes on its own.
+
+---
+
+# Playlist Converter
+
+Copies a YouTube (or YouTube Music) playlist into Apple Music: paste the link, sign in with your Apple ID, check the matches, save.
+
+- Live: https://brangic.studio/playlist (`docs/playlist/`, no build step)
+- **Finding songs:** each video title is cleaned up ("(Official Video)", "[Lyrics]", "ft. X", VEVO and "- Topic" channels) and searched on Apple Music. Results are scored on title, artist and length, and live, remix, acoustic or sped-up versions lose to the original unless the video is one. Rows are marked Found, Check or Not found. Each row has a preview button, other versions to pick from, and a Search box.
+- **Saving:** a new library playlist, or add to one of yours. Repeats of the same song can be left out, and "Copy songs not found" copies the rest as text.
+- **No YouTube key?** Use *Paste a list*: one `Artist - Song` per line.
+- Private playlists can't be read with an API key, and neither can Liked, Watch later or YouTube's own mixes. Make the playlist Unlisted, or copy the songs into a normal playlist first.
+
+## Setup (once)
+
+1. **YouTube key** (free): in [Google Cloud](https://console.cloud.google.com/apis/library/youtube.googleapis.com) enable *YouTube Data API v3*, then go to Credentials, Create API key, and restrict it to *Websites* `https://brangic.studio/*`. The free quota covers about 3,000 playlist songs a day.
+2. **Apple Music developer token:** this needs an Apple Developer Program membership. Under [Keys](https://developer.apple.com/account/resources/authkeys/list), create a key with *Media Services (MusicKit)* ticked, then download the `.p8` file and note the Key ID and your Team ID. Then run:
+   ```
+   node tools/playlist/make-apple-token.mjs --team TEAM_ID --key KEY_ID --p8 ~/Downloads/AuthKey_KEY_ID.p8
+   ```
+   The token lasts up to 180 days and only works on brangic.studio (add `--origin none` for local testing). Never commit the `.p8` file.
+3. Put both values in **Settings** on the page (they stay in that browser), or in `docs/playlist/config.js` so every visitor can use the page without setup.
+
+Whoever signs in needs an Apple Music subscription with Sync Library turned on.
+
+`node tools/playlist/test-match.mjs` checks the title parsing and matching.

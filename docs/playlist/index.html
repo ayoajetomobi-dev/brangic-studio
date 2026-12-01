@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Playlist Converter</title>
+<meta name="description" content="Move a YouTube playlist into Apple Music.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600&display=swap">
+<style>
+  :root {
+    --bg: #e3e5e0; --panel: #ecedea; --ink: #121312; --mute: #6a6e68; --rule: #c9ccc6; --field: #f4f5f2;
+    --ok: #2f7a4a; --ok-bg: #d8eadc; --warn: #8a6100; --warn-bg: #f1e4c3; --bad: #a33a2f; --bad-bg: #f1d6d1;
+    --font: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0a0a0a; --panel: #1a1b1a; --ink: #eceeea; --mute: #8b8f89; --rule: #2d2f2d; --field: #121312;
+      --ok: #7fcf98; --ok-bg: #16301f; --warn: #e6c06a; --warn-bg: #33290f; --bad: #f08a7e; --bad-bg: #3a1a16;
+      color-scheme: dark;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 15px; line-height: 1.45; }
+  main { max-width: 920px; margin: 0 auto; padding: 28px 16px 80px; }
+  header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 22px; }
+  h1 { font-size: 28px; font-weight: 500; letter-spacing: -0.02em; margin: 0; }
+  h2 { font-size: 15px; font-weight: 600; margin: 0 0 4px; display: flex; align-items: center; gap: 10px; }
+  .sub { color: var(--mute); margin: 4px 0 0; }
+  .num { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--rule); font-size: 12px; font-weight: 500; flex: none; }
+  .card { background: var(--panel); border: 1px solid var(--rule); border-radius: 14px; padding: 18px; margin-bottom: 14px; }
+  .card.off { opacity: .5; pointer-events: none; }
+  .hint { color: var(--mute); font-size: 13px; margin: 0 0 12px; }
+  .line { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .line > input[type=text], .line > input[type=url], .line > select { flex: 1 1 240px; min-width: 0; }
+  input[type=text], input[type=url], input[type=password], textarea, select {
+    font: inherit; color: var(--ink); background: var(--field); border: 1px solid var(--rule); border-radius: 9px; padding: 9px 11px; width: 100%;
+  }
+  textarea { min-height: 140px; resize: vertical; }
+  input:focus, textarea:focus, select:focus, button:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+  button { font: inherit; cursor: pointer; border-radius: 9px; padding: 9px 15px; border: 1px solid var(--ink); background: var(--ink); color: var(--bg); font-weight: 500; white-space: nowrap; }
+  button.ghost { background: transparent; color: var(--ink); border-color: var(--rule); }
+  button.small { padding: 5px 10px; font-size: 13px; }
+  button:disabled { opacity: .45; cursor: default; }
+  .seg { display: inline-flex; border: 1px solid var(--rule); border-radius: 9px; padding: 2px; margin-bottom: 12px; }
+  .seg button { background: transparent; color: var(--mute); border: 0; padding: 6px 12px; }
+  .seg button[aria-pressed=true] { background: var(--ink); color: var(--bg); }
+  .status { margin: 12px 0 0; font-size: 14px; min-height: 1em; }
+  .status:empty { display: none; }
+  .status.err { color: var(--bad); }
+  .bar { height: 4px; background: var(--rule); border-radius: 4px; overflow: hidden; margin-top: 12px; }
+  .bar i { display: block; height: 100%; width: 0; background: var(--ink); transition: width .2s; }
+  .filters { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0 12px; }
+  .filters button { background: transparent; color: var(--ink); border-color: var(--rule); padding: 5px 11px; font-size: 13px; }
+  .filters button[aria-pressed=true] { border-color: var(--ink); }
+  .filters b { font-weight: 600; }
+  ol.rows { list-style: none; padding: 0; margin: 0; border-top: 1px solid var(--rule); }
+  .row { display: grid; grid-template-columns: 22px 1fr 1fr auto; gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--rule); }
+  .row.excluded .yt, .row.excluded .am { opacity: .45; }
+  .row input[type=checkbox] { width: 17px; height: 17px; accent-color: var(--ink); }
+  .t { font-weight: 500; overflow-wrap: anywhere; }
+  .m { color: var(--mute); font-size: 13px; overflow-wrap: anywhere; }
+  .am { display: flex; gap: 10px; align-items: center; min-width: 0; }
+  .am img, .am .noart { width: 42px; height: 42px; border-radius: 6px; flex: none; background: var(--rule); object-fit: cover; }
+  .am .none { color: var(--mute); font-size: 13px; }
+  .ctl { display: flex; gap: 6px; align-items: center; justify-content: flex-end; flex-wrap: wrap; }
+  .ctl select { width: auto; max-width: 190px; padding: 5px 8px; font-size: 13px; }
+  .pill { font-size: 12px; font-weight: 500; padding: 3px 8px; border-radius: 99px; white-space: nowrap; }
+  .pill.matched { color: var(--ok); background: var(--ok-bg); }
+  .pill.check { color: var(--warn); background: var(--warn-bg); }
+  .pill.missing { color: var(--bad); background: var(--bad-bg); }
+  .pill.wait { color: var(--mute); background: var(--field); }
+  .find { grid-column: 2 / -1; display: flex; gap: 6px; }
+  .find input { flex: 1; padding: 6px 9px; }
+  .opts { display: grid; gap: 12px; margin-bottom: 14px; }
+  .opts > .seg { justify-self: start; }
+  .opts label.f { display: grid; gap: 5px; font-size: 13px; color: var(--mute); }
+  .tick { display: flex; gap: 8px; align-items: center; font-size: 14px; }
+  .done { padding: 12px 14px; border-radius: 10px; background: var(--ok-bg); color: var(--ok); margin-top: 12px; }
+  .done a { color: inherit; font-weight: 600; }
+  dialog { border: 1px solid var(--rule); border-radius: 14px; background: var(--panel); color: var(--ink); padding: 20px; width: min(560px, calc(100vw - 32px)); }
+  dialog::backdrop { background: rgb(0 0 0 / .4); }
+  dialog label { display: grid; gap: 5px; margin-bottom: 14px; font-size: 13px; color: var(--mute); }
+  dialog p { font-size: 13px; color: var(--mute); margin: 4px 0 0; }
+  dialog a, .hint a { color: var(--ink); }
+  .play { width: 30px; height: 30px; padding: 0; border-radius: 50%; display: grid; place-items: center; }
+  .play svg { width: 12px; height: 12px; fill: currentColor; }
+  footer { color: var(--mute); font-size: 12px; margin-top: 26px; }
+  @media (max-width: 680px) {
+    h1 { font-size: 23px; }
+    .row { grid-template-columns: 22px 1fr; gap: 8px 10px; }
+    .row .am, .row .ctl { grid-column: 2; }
+    .row .ctl { justify-content: flex-start; }
+    .find { grid-column: 2; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>Playlist Converter</h1>
+      <p class="sub">Copy a YouTube playlist into Apple Music.</p>
+    </div>
+    <button class="ghost" id="open-settings" type="button">Settings</button>
+  </header>
+
+  <section class="card" id="step-source">
+    <h2><span class="num">1</span>YouTube playlist</h2>
+    <div class="seg" role="group" aria-label="Source">
+      <button type="button" data-mode="link" aria-pressed="true">Link</button>
+      <button type="button" data-mode="paste" aria-pressed="false">Paste a list</button>
+    </div>
+    <div id="mode-link">
+      <p class="hint">A link from YouTube or YouTube Music. The playlist has to be Public or Unlisted.</p>
+      <form class="line" id="link-form">
+        <input type="url" id="yt-link" placeholder="https://www.youtube.com/playlist?list=…" autocomplete="off" inputmode="url">
+        <button type="submit" id="load-btn">Load</button>
+      </form>
+    </div>
+    <div id="mode-paste" hidden>
+      <p class="hint">One song per line, best as <em>Artist - Song</em>. No YouTube key needed.</p>
+      <textarea id="paste" placeholder="Adele - Hello&#10;Burna Boy - Last Last&#10;Tems - Free Mind"></textarea>
+      <div class="line" style="margin-top:8px"><button type="button" id="paste-btn">Use this list</button></div>
+    </div>
+    <p class="status" id="source-status" role="status"></p>
+  </section>
+
+  <section class="card" id="step-apple">
+    <h2><span class="num">2</span>Apple Music</h2>
+    <p class="hint">Sign in with the Apple ID you use for Apple Music. Adding playlists to your library needs an Apple Music subscription.</p>
+    <div class="line">
+      <button type="button" id="signin-btn">Sign in to Apple Music</button>
+      <button type="button" class="ghost" id="signout-btn" hidden>Sign out</button>
+    </div>
+    <p class="status" id="apple-status" role="status"></p>
+  </section>
+
+  <section class="card off" id="step-match">
+    <h2><span class="num">3</span>Check the matches</h2>
+    <p class="hint" id="match-hint">Load a playlist and sign in, and the songs are found on Apple Music for you.</p>
+    <button type="button" class="ghost small" id="retry-btn" hidden style="margin-bottom:12px">Carry on</button>
+    <div class="bar" id="match-bar" hidden><i></i></div>
+    <div class="filters" id="filters" hidden></div>
+    <ol class="rows" id="rows"></ol>
+  </section>
+
+  <section class="card off" id="step-save">
+    <h2><span class="num">4</span>Save to Apple Music</h2>
+    <div class="opts">
+      <div class="seg" role="group" aria-label="Destination" style="margin:0">
+        <button type="button" data-dest="new" aria-pressed="true">New playlist</button>
+        <button type="button" data-dest="existing" aria-pressed="false">Add to a playlist</button>
+      </div>
+      <div id="dest-new">
+        <label class="f">Name<input type="text" id="pl-name" maxlength="200"></label>
+        <label class="f" style="margin-top:10px">Description<input type="text" id="pl-desc" maxlength="500"></label>
+      </div>
+      <div id="dest-existing" hidden>
+        <label class="f">Playlist<select id="pl-existing"><option value="">Loading…</option></select></label>
+      </div>
+      <label class="tick"><input type="checkbox" id="skip-dupes" checked> Leave out repeats of the same song</label>
+    </div>
+    <div class="line">
+      <button type="button" id="save-btn">Save playlist</button>
+      <button type="button" class="ghost" id="copy-missing">Copy songs not found</button>
+    </div>
+    <p class="status" id="save-status" role="status"></p>
+  </section>
+
+  <footer>Runs in your browser. Your Apple ID details go only to Apple, and the keys in Settings stay on this device.</footer>
+</main>
+
+<dialog id="settings">
+  <form method="dialog">
+    <h2 style="margin-bottom:14px">Settings</h2>
+    <label>YouTube Data API key
+      <input type="password" id="set-yt" autocomplete="off" spellcheck="false">
+      <p>Free from <a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noopener">Google Cloud</a>: enable YouTube Data API v3, then Credentials, Create API key. Only needed for links.</p>
+    </label>
+    <label>Apple Music developer token
+      <input type="password" id="set-apple" autocomplete="off" spellcheck="false">
+      <p>Made with <code>tools/playlist/make-apple-token.mjs</code> from a MusicKit key in your <a href="https://developer.apple.com/account/resources/authkeys/list" target="_blank" rel="noopener">Apple Developer account</a>. Lasts up to 6 months.</p>
+    </label>
+    <p id="set-note" style="margin-bottom:14px"></p>
+    <div class="line">
+      <button value="save" id="set-save">Save</button>
+      <button value="cancel" class="ghost" formnovalidate>Cancel</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="config.js"></script>
+<script src="match.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
