@@ -35,6 +35,7 @@ Copies a YouTube (or YouTube Music) playlist into Apple Music: paste the link, s
 
 - Live: https://brangic.studio/playlist (`docs/playlist/`, no build step)
 - **Finding songs:** each video title is cleaned up ("(Official Video)", "[Lyrics]", "ft. X", VEVO and "- Topic" channels) and searched on Apple Music. Results are scored on title, artist and length, and live, remix, acoustic or sped-up versions lose to the original unless the video is one. Rows are marked Found, Check or Not found. Each row has a preview button, other versions to pick from, and a Search box.
+- **Listening through:** the bar at the bottom plays the Apple Music previews of the picked songs one after another, and the song playing is highlighted in the list. The waveform under the playlist cover fills in as songs are found: lime found, amber to check, red not found.
 - **Saving:** a new library playlist, or add to one of yours. Repeats of the same song can be left out, and "Copy songs not found" copies the rest as text.
 - **No YouTube key?** Use *Paste a list*: one `Artist - Song` per line.
 - Private playlists can't be read with an API key, and neither can Liked, Watch later or YouTube's own mixes. Make the playlist Unlisted, or copy the songs into a normal playlist first.

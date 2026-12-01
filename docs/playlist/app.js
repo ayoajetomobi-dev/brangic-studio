@@ -8,13 +8,14 @@
   const YT = 'https://www.googleapis.com/youtube/v3/';
 
   const state = {
-    source: null,      // { name, tracks: [...] }
+    source: null,      // { name, thumb }
     tracks: [],        // { i, raw, channel, parsed, candidates: [{song, score}], pick, include, status, manual }
     filter: 'all',
     music: null,
     userToken: '',
     storefront: '',
     matching: false,
+    progress: null,    // { done, total } while matching
     dest: 'new',
     existingLoaded: false,
   };
@@ -58,15 +59,36 @@
   }
   function say(id, text, isErr) { const n = $(id); n.textContent = text || ''; n.classList.toggle('err', !!isErr); }
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+  function icon(d, box = 16) {
+    const ns = 'http://www.w3.org/2000/svg';
+    const s = document.createElementNS(ns, 'svg'); s.setAttribute('viewBox', `0 0 ${box} ${box}`); s.setAttribute('aria-hidden', 'true');
+    const p = document.createElementNS(ns, 'path'); p.setAttribute('d', d); s.append(p); return s;
+  }
+  const PLAY = 'M4 2.5v11l9.5-5.5z', PAUSE = 'M3.5 2.5h3v11h-3zM9.5 2.5h3v11h-3z';
+  const NOTE = 'M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z';
+
+  function artImg(url, cls = 'art') {
+    const fallback = () => el('span', { class: cls });
+    return url ? el('img', { class: cls, src: url, alt: '', loading: 'lazy', onerror: (e) => e.target.replaceWith(fallback()) }) : fallback();
+  }
+  function artwork(song, size) {
+    const a = song && song.attributes && song.attributes.artwork;
+    return a && a.url ? a.url.replace('{w}', size).replace('{h}', size) : '';
+  }
+
+  const hour = new Date().getHours();
+  $('hello').textContent = hour < 5 ? 'Up late!' : hour < 12 ? 'Good morning!' : hour < 18 ? 'Good afternoon!' : 'Good evening!';
 
   // ---------- Step 1: source ----------
-  document.querySelectorAll('[data-mode]').forEach((b) => {
-    b.onclick = () => {
-      document.querySelectorAll('[data-mode]').forEach((x) => x.setAttribute('aria-pressed', x === b));
-      $('mode-link').hidden = b.dataset.mode !== 'link';
-      $('mode-paste').hidden = b.dataset.mode !== 'paste';
-    };
-  });
+  $('paste-toggle').onclick = () => {
+    const on = $('mode-paste').hidden;
+    $('mode-paste').hidden = !on;
+    $('paste-toggle').setAttribute('aria-pressed', String(on));
+    $('link-hint').hidden = on;
+    if (on) $('paste').focus();
+  };
 
   async function ytGet(path, params) {
     const res = await fetch(YT + path + '?' + new URLSearchParams({ ...params, key: ytKey() }));
@@ -75,7 +97,7 @@
       const reason = (json.error && json.error.errors && json.error.errors[0] && json.error.errors[0].reason) || '';
       const msg = (json.error && json.error.message) || res.statusText;
       if (reason === 'playlistNotFound' || res.status === 404) throw new Error('YouTube can’t find that playlist. If it’s Private, set it to Public or Unlisted and try again.');
-      if (reason === 'quotaExceeded') throw new Error('The YouTube key has used up today’s free requests. Try again tomorrow, or use Paste a list.');
+      if (reason === 'quotaExceeded') throw new Error('The YouTube key has used up today’s free requests. Try again tomorrow, or paste a list instead.');
       if (reason === 'accessNotConfigured' || /has not been used|is disabled/i.test(msg)) throw new Error('Turn on “YouTube Data API v3” for this key in Google Cloud, then try again.');
       if (/referer|referrer/i.test(reason + msg)) throw new Error('This YouTube key is limited to other websites. Add this site to the key in Google Cloud.');
       if (/key/i.test(reason + msg)) throw new Error('YouTube didn’t accept the API key. Check it in Settings.');
@@ -87,24 +109,26 @@
   async function loadYouTube(link) {
     const id = M.parsePlaylistId(link);
     if (!id) throw new Error('That doesn’t look like a playlist link. It should contain “list=”.');
-    if (/^(LL|LM|WL)$/.test(id)) throw new Error('YouTube doesn’t share Liked or Watch later lists. Save the songs to a normal playlist first, or use Paste a list.');
-    if (/^RD/.test(id)) throw new Error('Mixes made by YouTube can’t be read. Save the songs to a normal playlist first, or use Paste a list.');
-    if (!ytKey()) { openSettings('Add a YouTube key to load links, or use Paste a list.'); throw new Error('A YouTube API key is needed for links. Add one in Settings.'); }
+    if (/^(LL|LM|WL)$/.test(id)) throw new Error('YouTube doesn’t share Liked or Watch later lists. Save the songs to a normal playlist first, or paste a list instead.');
+    if (/^RD/.test(id)) throw new Error('Mixes made by YouTube can’t be read. Save the songs to a normal playlist first, or paste a list instead.');
+    if (!ytKey()) { openSettings('Add a YouTube key to load links, or paste a list instead.'); throw new Error('A YouTube API key is needed for links. Add one in Settings.'); }
 
     say('source-status', 'Reading the playlist…');
     const meta = await ytGet('playlists', { part: 'snippet', id });
-    const name = meta.items && meta.items[0] ? meta.items[0].snippet.title : '';
     if (!meta.items || !meta.items.length) throw new Error('YouTube can’t find that playlist. If it’s Private, set it to Public or Unlisted and try again.');
+    const sn = meta.items[0].snippet || {};
+    const th = sn.thumbnails || {};
+    const thumb = ((th.high || th.medium || th.standard || th.default) || {}).url || '';
 
     const items = [];
     let pageToken = '', skipped = 0;
     do {
       const page = await ytGet('playlistItems', { part: 'snippet,contentDetails,status', playlistId: id, maxResults: 50, ...(pageToken ? { pageToken } : {}) });
       for (const it of page.items || []) {
-        const sn = it.snippet || {};
+        const s = it.snippet || {};
         const priv = it.status && it.status.privacyStatus;
-        if (priv === 'private' || priv === 'privacyStatusUnspecified' || /^(Deleted|Private) video$/.test(sn.title)) { skipped++; continue; }
-        items.push({ title: sn.title, channel: sn.videoOwnerChannelTitle || '', videoId: (it.contentDetails || {}).videoId });
+        if (priv === 'private' || priv === 'privacyStatusUnspecified' || /^(Deleted|Private) video$/.test(s.title)) { skipped++; continue; }
+        items.push({ title: s.title, channel: s.videoOwnerChannelTitle || '', videoId: (it.contentDetails || {}).videoId });
       }
       pageToken = page.nextPageToken || '';
       say('source-status', `Reading the playlist… ${items.length} so far`);
@@ -117,19 +141,30 @@
       const d = new Map((v.items || []).map((x) => [x.id, M.isoDuration(x.contentDetails.duration)]));
       batch.forEach((b) => { b.durationSec = d.get(b.videoId) || 0; });
     }
-    return { name, items, skipped };
+    return { name: sn.title || '', thumb, items, skipped };
   }
 
-  function useSource(name, items, note) {
-    state.source = { name };
+  function useSource(name, items, note, thumb) {
+    stopPreview(true);
+    state.source = { name, thumb: thumb || '' };
     state.tracks = items.map((it, i) => ({
       i, raw: it.title, channel: it.channel || '', parsed: M.parseTrack(it),
       candidates: [], pick: -1, include: false, status: 'wait', manual: false,
     }));
+    state.filter = 'all';
     $('pl-name').value = name || 'From YouTube';
     $('pl-desc').value = 'Copied from YouTube';
     $('save-status').textContent = '';
-    say('source-status', `${name ? '“' + name + '” · ' : ''}${items.length} song${items.length === 1 ? '' : 's'}${note || ''}`);
+    say('source-status', note ? note.trim() : '');
+
+    $('disc-card').hidden = false;
+    const noteIcon = () => {
+      const s = icon(NOTE, 24);
+      s.setAttribute('fill', 'none'); s.setAttribute('stroke', 'currentColor'); s.setAttribute('stroke-width', '1.8');
+      return s;
+    };
+    $('disc').replaceChildren(thumb ? el('img', { src: thumb, alt: '', onerror: (e) => e.target.replaceWith(noteIcon()) }) : noteIcon());
+    $('disc-name').textContent = name || 'Your list';
     renderAll();
     maybeMatch();
   }
@@ -141,7 +176,7 @@
     try {
       const r = await loadYouTube($('yt-link').value);
       if (!r.items.length) throw new Error('That playlist has no videos that can be played.');
-      useSource(r.name, r.items, r.skipped ? ` (${r.skipped} private or deleted video${r.skipped === 1 ? '' : 's'} left out)` : '');
+      useSource(r.name, r.items, r.skipped ? `${plural(r.skipped, 'private or deleted video')} left out.` : '', r.thumb);
     } catch (err) {
       say('source-status', err.message, true);
     } finally { btn.disabled = false; }
@@ -212,6 +247,7 @@
     try { if (state.music) await state.music.unauthorize(); } catch (e) { /* already out */ }
     state.userToken = ''; state.storefront = ''; state.existingLoaded = false;
     $('signin-btn').hidden = false; $('signout-btn').hidden = true;
+    $('apple-title').textContent = 'Sign in with your Apple ID';
     say('apple-status', 'Signed out.');
     updateSteps();
   };
@@ -222,7 +258,10 @@
     try { sf = await amGet('/v1/me/storefront'); } catch (e) { /* fall back to MusicKit's own value */ }
     state.storefront = (sf && sf.data && sf.data[0] && sf.data[0].id) || (state.music && state.music.storefrontId) || 'us';
     $('signin-btn').hidden = true; $('signout-btn').hidden = false;
-    say('apple-status', `Signed in · ${state.storefront.toUpperCase()} store`);
+    $('apple-title').textContent = 'Apple Music';
+    const s = $('apple-status');
+    s.classList.remove('err');
+    s.replaceChildren(el('span', { class: 'dot' }), `Signed in · ${state.storefront.toUpperCase()} store`);
     maybeMatch();
   }
 
@@ -287,20 +326,26 @@
     $('retry-btn').hidden = true;
     const bar = $('match-bar');
     bar.hidden = false;
-    let done = 0, failed = null;
-    const total = todo.length;
-    const tick = () => { bar.firstElementChild.style.width = (100 * done / total) + '%'; $('match-hint').textContent = `Finding songs on Apple Music… ${done} of ${total}`; };
+    let failed = null;
+    state.progress = { done: 0, total: todo.length };
+    const tick = () => {
+      const p = state.progress;
+      bar.firstElementChild.style.width = (100 * p.done / p.total) + '%';
+      $('match-hint').textContent = `Finding songs on Apple Music… ${p.done} of ${p.total}`;
+      renderPlayer();
+    };
     tick();
     const queue = todo.slice();
     async function worker() {
       while (queue.length && !failed) {
         const t = queue.shift();
         try { await matchTrack(t); } catch (e) { failed = e; t.status = 'wait'; break; }
-        done++; tick(); renderRow(t); renderFilters();
+        state.progress.done++; tick(); renderRow(t); renderStats();
       }
     }
     await Promise.all([worker(), worker(), worker(), worker()]);
     state.matching = false;
+    state.progress = null;
     bar.hidden = true;
     if (failed) {
       $('match-hint').textContent = failed.message + ' The songs found so far are kept.';
@@ -313,6 +358,7 @@
     }
     renderAll();
   }
+  $('retry-btn').onclick = () => maybeMatch();
 
   function counts() {
     const c = { all: state.tracks.length, matched: 0, check: 0, missing: 0, wait: 0 };
@@ -326,54 +372,57 @@
     f.hidden = !state.tracks.length;
     f.replaceChildren(...[['all', 'All'], ['matched', 'Found'], ['check', 'Check'], ['missing', 'Not found']].map(([k, label]) =>
       el('button', { type: 'button', 'aria-pressed': String(state.filter === k), onclick: () => { state.filter = k; renderAll(); } },
-        label + ' ', el('b', {}, c[k]))));
+        label, el('b', {}, c[k]))));
   }
 
-  function artwork(song, size) {
-    const a = song && song.attributes && song.attributes.artwork;
-    return a && a.url ? a.url.replace('{w}', size).replace('{h}', size) : '';
+  // One bar per song (grouped when there are many), coloured as songs are found.
+  const RANK = { wait: 3, missing: 2, check: 1, matched: 0 };
+  function renderWave() {
+    const w = $('wave');
+    const n = state.tracks.length;
+    if (!n) { w.replaceChildren(); return; }
+    // Always a full-width wave: short lists give each song several bars, long ones share a bar.
+    const bars = Math.max(24, Math.round((w.clientWidth || 340) / 9)), per = n / bars;
+    const kids = [];
+    for (let b = 0; b < bars; b++) {
+      const from = Math.floor(b * per);
+      const group = state.tracks.slice(from, Math.max(Math.floor((b + 1) * per), from + 1));
+      const status = group.reduce((s, t) => (RANK[t.status] > RANK[s] ? t.status : s), 'matched');
+      const h = 18 + ((Math.sin(b * 12.9898) * 43758.5453) % 1 + 1) % 1 * 82;   // steady pseudo-random heights
+      kids.push(el('i', { class: status, style: `height:${h.toFixed(0)}%` }));
+    }
+    w.replaceChildren(...kids);
+
+    const c = counts();
+    const parts = [plural(n, 'song') + (state.source && state.source.thumb ? ' · from YouTube' : ' · pasted')];
+    if (c.wait < n) parts.push([c.matched && c.matched + ' found', c.check && c.check + ' to check', c.missing && c.missing + ' not found'].filter(Boolean).join(' · '));
+    $('disc-sub').textContent = parts.filter(Boolean).join('\n');
   }
 
-  let audio = null, playingId = '';
-  function playButton(song) {
-    const url = song.attributes.previews && song.attributes.previews[0] && song.attributes.previews[0].url;
-    if (!url) return null;
-    const playing = playingId === song.id;
-    return el('button', {
-      type: 'button', class: 'ghost play', title: playing ? 'Stop preview' : 'Play a preview', 'aria-label': playing ? 'Stop preview' : 'Play a preview',
-      onclick: () => {
-        if (audio) audio.pause();
-        if (playing) { playingId = ''; renderAll(); return; }
-        audio = new Audio(url); audio.play().catch(() => {}); playingId = song.id;
-        audio.onended = () => { playingId = ''; renderAll(); };
-        renderAll();
-      },
-    }, svg(playing ? 'M2 2h8v8H2z' : 'M3 1.5v9l7.5-4.5z'));
-  }
-  function svg(d) {
-    const ns = 'http://www.w3.org/2000/svg';
-    const s = document.createElementNS(ns, 'svg'); s.setAttribute('viewBox', '0 0 12 12');
-    const p = document.createElementNS(ns, 'path'); p.setAttribute('d', d); s.append(p); return s;
-  }
+  function renderStats() { renderFilters(); renderWave(); renderPlayer(); }
 
   const LABEL = { matched: 'Found', check: 'Check', missing: 'Not found', wait: 'Waiting' };
+  const pickedSong = (t) => (t && t.pick >= 0 && t.candidates[t.pick] ? t.candidates[t.pick].song : null);
+  const previewOf = (song) => song && song.attributes.previews && song.attributes.previews[0] && song.attributes.previews[0].url;
 
   function rowFor(t) {
-    const pick = t.pick >= 0 ? t.candidates[t.pick] : null;
-    const song = pick && pick.song;
-    const li = el('li', { class: 'row' + (t.include ? '' : ' excluded'), 'data-i': t.i });
+    const song = pickedSong(t);
+    const current = player.t === t;
+    const li = el('li', { class: 'row' + (t.include ? '' : ' excluded') + (current ? ' playing' : ''), 'data-i': t.i });
 
-    li.append(el('input', {
-      type: 'checkbox', checked: t.include, disabled: !song, 'aria-label': 'Include ' + t.raw,
-      onchange: (e) => { t.include = e.target.checked; li.classList.toggle('excluded', !t.include); },
-    }));
-    li.append(el('div', { class: 'yt' }, el('div', { class: 't' }, t.raw), el('div', { class: 'm' }, t.channel ? t.channel.replace(/\s+-\s+Topic$/, '') : (t.parsed.artist ? 'Pasted' : ''))));
+    li.append(el('div', { class: 'idx' },
+      el('input', {
+        type: 'checkbox', class: 'tick', checked: t.include, disabled: !song, 'aria-label': 'Include ' + t.raw,
+        onchange: (e) => { t.include = e.target.checked; li.classList.toggle('excluded', !t.include); renderPlayer(); },
+      }),
+      String(t.i + 1)));
+    li.append(el('div', { class: 'yt' }, el('div', { class: 't' }, t.raw),
+      el('div', { class: 'm' }, t.channel ? t.channel.replace(/\s+-\s+Topic$/, '') : 'Pasted')));
 
     const am = el('div', { class: 'am' });
     if (song) {
-      const art = artwork(song, 84);
-      am.append(art ? el('img', { src: art, alt: '', loading: 'lazy', onerror: (e) => e.target.replaceWith(el('span', { class: 'noart' })) }) : el('span', { class: 'noart' }));
-      am.append(el('div', {}, el('div', { class: 't' }, song.attributes.name),
+      am.append(artImg(artwork(song, 80)));
+      am.append(el('div', { style: 'min-width:0' }, el('div', { class: 't' }, song.attributes.name),
         el('div', { class: 'm' }, [song.attributes.artistName, song.attributes.albumName].filter(Boolean).join(' · '))));
     } else {
       am.append(el('span', { class: 'none' }, t.status === 'wait' ? '' : 'Nothing close on Apple Music'));
@@ -382,17 +431,22 @@
 
     const ctl = el('div', { class: 'ctl' });
     ctl.append(el('span', { class: 'pill ' + t.status }, LABEL[t.status]));
-    if (song) { const pb = playButton(song); if (pb) ctl.append(pb); }
+    if (previewOf(song)) {
+      const on = current && player.playing;
+      ctl.append(el('button', {
+        type: 'button', class: 'round', title: on ? 'Pause preview' : 'Play a preview', 'aria-label': on ? 'Pause preview' : 'Play a preview',
+        onclick: () => (on ? pausePreview() : playPreview(t)),
+      }, icon(on ? PAUSE : PLAY)));
+    }
     if (t.candidates.length > 1 || (t.pick < 0 && t.candidates.length)) {
-      const sel = el('select', {
+      ctl.append(el('select', {
         'aria-label': 'Other versions',
-        onchange: (e) => { t.pick = +e.target.value; t.include = true; t.status = 'matched'; t.manual = true; renderRow(t); renderFilters(); },
+        onchange: (e) => { if (player.t === t) stopPreview(); t.pick = +e.target.value; t.include = true; t.status = 'matched'; t.manual = true; renderRow(t); renderStats(); },
       }, t.pick < 0 ? el('option', { value: '', disabled: true, selected: true }, 'Closest results…') : null,
       t.candidates.map((c, k) => el('option', { value: k, selected: k === t.pick },
-        `${c.song.attributes.name} – ${c.song.attributes.artistName}${c.song.attributes.albumName ? ' (' + c.song.attributes.albumName + ')' : ''}`)));
-      ctl.append(sel);
+        `${c.song.attributes.name} – ${c.song.attributes.artistName}${c.song.attributes.albumName ? ' (' + c.song.attributes.albumName + ')' : ''}`))));
     }
-    if (t.status !== 'wait') ctl.append(el('button', { type: 'button', class: 'ghost small', onclick: () => toggleFind(li, t) }, 'Search'));
+    if (t.status !== 'wait') ctl.append(el('button', { type: 'button', class: 'btn ghost small', onclick: () => toggleFind(li, t) }, 'Search'));
     li.append(ctl);
     return li;
   }
@@ -401,7 +455,7 @@
     const open = li.querySelector('.find');
     if (open) { open.remove(); return; }
     const input = el('input', { type: 'text', value: t.parsed.query || t.raw, 'aria-label': 'Search Apple Music' });
-    const go = el('button', { type: 'submit', class: 'small' }, 'Find');
+    const go = el('button', { type: 'submit', class: 'btn small' }, 'Find');
     const form = el('form', {
       class: 'find',
       onsubmit: async (e) => {
@@ -410,9 +464,10 @@
         try {
           const songs = await searchSongs(input.value.trim());
           if (!songs.length) { go.disabled = false; go.textContent = 'No results'; setTimeout(() => { go.textContent = 'Find'; }, 1500); return; }
+          if (player.t === t) stopPreview();
           t.candidates = M.rank(t.parsed, songs).slice(0, 8);
           t.pick = 0; t.include = true; t.status = 'matched'; t.manual = true;
-          renderRow(t); renderFilters();
+          renderRow(t); renderStats();
         } catch (err) { go.disabled = false; go.textContent = 'Try again'; say('save-status', err.message, true); }
       },
     }, input, go);
@@ -423,15 +478,16 @@
   function visible(t) { return state.filter === 'all' || t.status === state.filter; }
 
   function renderRow(t) {
+    if (!t) return;
     const old = $('rows').querySelector(`[data-i="${t.i}"]`);
     if (!visible(t)) { if (old) old.remove(); return; }
-    const n = rowFor(t);
-    if (old) old.replaceWith(n);
+    if (old) old.replaceWith(rowFor(t));
   }
 
   function renderAll() {
-    renderFilters();
+    renderStats();
     $('rows').replaceChildren(...state.tracks.filter(visible).map(rowFor));
+    $('thead').hidden = !state.tracks.length;
     updateSteps();
   }
 
@@ -441,9 +497,84 @@
     $('step-save').classList.toggle('off', !(ready && !state.matching && state.tracks.some((t) => t.status !== 'wait')));
     if (!state.tracks.length) $('match-hint').textContent = 'Load a playlist and sign in, and the songs are found on Apple Music for you.';
     else if (!state.userToken && !state.matching) $('match-hint').textContent = 'Sign in to Apple Music to find these songs.';
+    renderPlayer();
   }
 
-  $('retry-btn').onclick = () => maybeMatch();
+  // ---------- Mini player: listen through the matches ----------
+  const player = { t: null, audio: null, playing: false };
+
+  function playable() { return state.tracks.filter((t) => t.include && previewOf(pickedSong(t))); }
+
+  function playPreview(t) {
+    const url = previewOf(pickedSong(t));
+    if (!url) return;
+    if (player.t === t && player.audio) { player.audio.play().catch(() => {}); player.playing = true; renderRow(t); renderPlayer(); return; }
+    const prev = player.t;
+    if (player.audio) player.audio.pause();
+    player.t = t;
+    player.audio = new Audio(url);
+    player.audio.ontimeupdate = () => {
+      const a = player.audio;
+      $('player-ring').style.width = a && a.duration ? (100 * a.currentTime / a.duration) + '%' : '0';
+    };
+    player.audio.onended = () => step(1);
+    player.audio.play().catch(() => { player.playing = false; renderRow(t); renderPlayer(); });
+    player.playing = true;
+    renderRow(prev); renderRow(t); renderPlayer();
+  }
+  function pausePreview() {
+    if (player.audio) player.audio.pause();
+    player.playing = false;
+    renderRow(player.t); renderPlayer();
+  }
+  function stopPreview(silent) {
+    if (player.audio) player.audio.pause();
+    const prev = player.t;
+    player.t = null; player.audio = null; player.playing = false;
+    $('player-ring').style.width = '0';
+    if (!silent) { renderRow(prev); renderPlayer(); }
+  }
+  function step(dir) {
+    const list = playable();
+    if (!list.length) return stopPreview();
+    const at = list.indexOf(player.t);
+    const next = at < 0 ? list[0] : list[at + dir];
+    if (next) playPreview(next); else stopPreview();
+  }
+
+  $('play-btn').onclick = () => {
+    if (player.playing) return pausePreview();
+    if (player.t) return playPreview(player.t);
+    step(1);
+  };
+  $('next-btn').onclick = () => step(1);
+  $('prev-btn').onclick = () => step(-1);
+  $('go-save').onclick = () => $('step-save').scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+  function renderPlayer() {
+    const bar = $('player');
+    bar.hidden = !state.tracks.length;
+    if (bar.hidden) return;
+    const song = pickedSong(player.t);
+    const ready = state.tracks.filter((t) => t.include && pickedSong(t)).length;
+    if (song) {
+      $('player-art').replaceChildren(artImg(artwork(song, 84)));
+      $('player-title').textContent = song.attributes.name;
+      $('player-sub').textContent = 'by ' + song.attributes.artistName + ' · preview';
+    } else {
+      $('player-art').replaceChildren(artImg(state.source && state.source.thumb));
+      $('player-title').textContent = (state.source && state.source.name) || 'Your list';
+      $('player-sub').textContent = state.progress
+        ? `Finding songs… ${state.progress.done} of ${state.progress.total}`
+        : state.userToken ? `${ready} of ${plural(state.tracks.length, 'song')} ready to save` : 'Sign in to Apple Music to match';
+    }
+    $('play-btn').replaceChildren(icon(player.playing ? PAUSE : PLAY));
+    $('play-btn').setAttribute('aria-label', player.playing ? 'Pause preview' : 'Play previews');
+    const canPlay = playable().length > 0;
+    $('play-btn').disabled = !canPlay && !player.t;
+    $('prev-btn').disabled = $('next-btn').disabled = !canPlay;
+    $('go-save').disabled = $('step-save').classList.contains('off');
+  }
 
   // ---------- Step 4: save ----------
   document.querySelectorAll('[data-dest]').forEach((b) => {
@@ -483,10 +614,10 @@
     const ids = [];
     const seen = new Set();
     for (const t of state.tracks) {
-      if (!t.include || t.pick < 0 || !t.candidates[t.pick]) continue;
-      const id = t.candidates[t.pick].song.id;
-      if ($('skip-dupes').checked && seen.has(id)) continue;
-      seen.add(id); ids.push(id);
+      const song = t.include && pickedSong(t);
+      if (!song) continue;
+      if ($('skip-dupes').checked && seen.has(song.id)) continue;
+      seen.add(song.id); ids.push(song.id);
     }
     return ids;
   }
@@ -523,7 +654,7 @@
       const status = $('save-status');
       status.classList.remove('err');
       status.replaceChildren(el('div', { class: 'done' },
-        `Saved ${ids.length} song${ids.length === 1 ? '' : 's'} to “${name}”. It can take a minute to show up on your devices. `,
+        `Saved ${plural(ids.length, 'song')} to “${name}”. It can take a minute to show up on your devices. `,
         el('a', { href: 'https://music.apple.com/library/playlist/' + encodeURIComponent(playlistId), target: '_blank', rel: 'noopener' }, 'Open in Apple Music')));
       if (state.dest === 'existing') state.existingLoaded = false;
     } catch (e) {
@@ -532,11 +663,14 @@
   };
 
   $('copy-missing').onclick = async () => {
-    const lines = state.tracks.filter((t) => !t.include || t.pick < 0).map((t) => t.raw);
+    const lines = state.tracks.filter((t) => !t.include || !pickedSong(t)).map((t) => t.raw);
     if (!lines.length) return say('save-status', 'Every song is included.');
-    try { await navigator.clipboard.writeText(lines.join('\n')); say('save-status', `Copied ${lines.length} song${lines.length === 1 ? '' : 's'} that won’t be saved.`); }
+    try { await navigator.clipboard.writeText(lines.join('\n')); say('save-status', `Copied ${plural(lines.length, 'song')} that won’t be saved.`); }
     catch (e) { say('save-status', 'Couldn’t copy. Your browser blocked the clipboard.', true); }
   };
+
+  let resizeTimer = 0;
+  addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(renderWave, 150); });
 
   // ---------- Start ----------
   const params = new URLSearchParams(location.search);
