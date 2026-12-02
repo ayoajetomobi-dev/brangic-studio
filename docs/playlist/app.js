@@ -252,40 +252,62 @@
       throw new Error('Apple Music wouldn’t start with this developer token' + why + '. Check it in Settings, or reload the page and try again.');
     }
     state.music = window.MusicKit.getInstance();
+    // Apple announces a finished sign-in (or sign-out) with these events, even when authorize() never returns.
+    for (const ev of ['userTokenDidChange', 'authorizationStatusDidChange']) {
+      try { state.music.addEventListener(ev, checkSignedIn); } catch (e) { /* older MusicKit */ }
+    }
     return state.music;
   }
+
+  // Picks up a sign-in that finished in Apple's window. On phones, the page often isn't told directly.
+  function checkSignedIn() {
+    const m = state.music;
+    if (!m) return;
+    const token = m.isAuthorized && m.musicUserToken;
+    if (token && token !== state.userToken) onSignedIn(token);
+    else if (!token && state.userToken) showSignedOut('Apple Music signed you out. Sign in again to carry on.');
+  }
+  addEventListener('focus', checkSignedIn);
+  addEventListener('pageshow', checkSignedIn);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) checkSignedIn(); });
 
   // Get MusicKit ready early, so the sign-in popup opens straight from the click (browsers block late popups).
   function preloadMusicKit() {
     if (!devToken()) return;
-    setupMusicKit().then((music) => {
-      if (music.isAuthorized && music.musicUserToken) onSignedIn(music.musicUserToken);
-    }).catch((e) => { if (e.message !== 'needs-token') say('apple-status', e.message, true); });
+    setupMusicKit().then(checkSignedIn).catch((e) => { if (e.message !== 'needs-token') say('apple-status', e.message, true); });
   }
 
   $('signin-btn').onclick = async () => {
     if (!devToken()) { openSettings('Add an Apple Music developer token to sign in.'); return; }
     const btn = $('signin-btn');
     btn.disabled = true;
+    // Keep checking while Apple's window is open, and never leave the button stuck.
+    const poll = setInterval(() => { checkSignedIn(); if (state.userToken) clearInterval(poll); }, 1000);
+    setTimeout(() => { clearInterval(poll); btn.disabled = false; }, 180000);
     try {
       const music = state.music || await setupMusicKit();
-      say('apple-status', 'Waiting for Apple sign-in…');
+      say('apple-status', 'Finish signing in to Apple Music in the window that opened, then come back here.');
       const token = await music.authorize();
-      if (!token) throw new Error('Sign-in was cancelled.');
-      await onSignedIn(token);
+      if (token && token !== state.userToken) await onSignedIn(token);
+      else if (!state.userToken) say('apple-status', 'Sign-in was cancelled.', true);
     } catch (e) {
-      say('apple-status', /popup|blocked/i.test(e.message) ? 'Your browser blocked the Apple sign-in window. Allow pop-ups for this site and try again.' : e.message, true);
-    } finally { btn.disabled = false; }
+      if (!state.userToken) say('apple-status', /popup|blocked/i.test(e.message) ? 'Your browser blocked the Apple sign-in window. Allow pop-ups for this site and try again.' : e.message, true);
+    } finally { clearInterval(poll); btn.disabled = false; }
   };
 
   $('signout-btn').onclick = async () => {
-    try { if (state.music) await state.music.unauthorize(); } catch (e) { /* already out */ }
+    const m = state.music;
+    showSignedOut('Signed out.');
+    try { if (m) await m.unauthorize(); } catch (e) { /* already out */ }
+  };
+
+  function showSignedOut(message) {
     state.userToken = ''; state.storefront = ''; state.existingLoaded = false;
     $('signin-btn').hidden = false; $('signout-btn').hidden = true;
     $('apple-title').textContent = 'Sign in with your Apple ID';
-    say('apple-status', 'Signed out.');
+    say('apple-status', message);
     updateSteps();
-  };
+  }
 
   async function onSignedIn(token) {
     state.userToken = token;
@@ -297,6 +319,10 @@
     const s = $('apple-status');
     s.classList.remove('err');
     s.replaceChildren(el('span', { class: 'dot' }), `Signed in · ${state.storefront.toUpperCase()} store`);
+    amGet('/v1/me/library/playlists?limit=1').then((j) => {
+      const n = j && j.meta && typeof j.meta.total === 'number' ? j.meta.total : null;
+      if (n !== null && state.userToken === token) s.append(` · ${n} playlist${n === 1 ? '' : 's'} in your library`);
+    }).catch(() => { /* the status line is enough */ });
     maybeMatch();
   }
 
