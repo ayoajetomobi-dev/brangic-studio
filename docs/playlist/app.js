@@ -27,7 +27,29 @@
     set(k, v) { try { v ? localStorage.setItem('playlist.' + k, v) : localStorage.removeItem('playlist.' + k); } catch (e) { /* private mode */ } },
   };
   const ytKey = () => store.get('yt') || cfg.youtubeApiKey || '';
-  const devToken = () => store.get('apple') || cfg.appleDeveloperToken || '';
+  const devToken = () => cleanToken(store.get('apple') || cfg.appleDeveloperToken || '');
+
+  // Phones add line breaks, spaces, quotes or invisible characters when copying long lines. A token only has these.
+  function cleanToken(v) { return String(v || '').replace(/[^A-Za-z0-9_.\-]/g, ''); }
+
+  // Catch a broken, expired or wrong-site token here, with a clear reason, before Apple sees it.
+  function tokenProblem(t) {
+    if (!t) return '';
+    const parts = t.split('.');
+    let head, body;
+    try {
+      const dec = (x) => JSON.parse(atob(x.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((x.length + 3) % 4)));
+      head = dec(parts[0]); body = dec(parts[1]);
+    } catch (e) { /* handled below */ }
+    if (parts.length !== 3 || !head || !body || parts[2].length < 80) {
+      return 'That token isn’t complete. It’s one long line in three parts separated by dots, about 250 characters. Copy it again in full.';
+    }
+    if (body.exp && body.exp * 1000 < Date.now()) return `That token expired on ${new Date(body.exp * 1000).toDateString()}. Make a new one.`;
+    if (Array.isArray(body.origin) && body.origin.length && !body.origin.includes(location.origin)) {
+      return `That token only works on ${body.origin.join(', ')}, and this page is at ${location.origin}.`;
+    }
+    return '';
+  }
 
   function openSettings(note) {
     $('set-yt').value = store.get('yt');
@@ -38,12 +60,21 @@
     $('settings').showModal();
   }
   $('open-settings').onclick = () => openSettings();
+  // Check the token before the dialog closes, so a bad paste is caught on the spot.
+  $('set-save').addEventListener('click', (e) => {
+    const problem = tokenProblem(cleanToken($('set-apple').value));
+    if (problem) { e.preventDefault(); $('set-note').textContent = problem; $('set-note').classList.add('err'); }
+  });
   $('settings').addEventListener('close', () => {
+    $('set-note').classList.remove('err');
     if ($('settings').returnValue !== 'save') return;
     const oldToken = devToken();
     store.set('yt', $('set-yt').value.trim());
-    store.set('apple', $('set-apple').value.trim());
-    if (devToken() !== oldToken) { state.music = null; preloadMusicKit(); }
+    store.set('apple', cleanToken($('set-apple').value));
+    if (devToken() === oldToken) return;
+    // MusicKit can only be set up once per page, so start fresh with the new token.
+    if (window.MusicKit) location.reload();
+    else { state.music = null; preloadMusicKit(); }
   });
 
   // ---------- Small UI helpers ----------
@@ -211,11 +242,14 @@
   async function setupMusicKit() {
     if (state.music) return state.music;
     if (!devToken()) throw new Error('needs-token');
+    const problem = tokenProblem(devToken());
+    if (problem) throw new Error(problem + ' Update it in Settings.');
     await loadMusicKitScript();
     try {
       await window.MusicKit.configure({ developerToken: devToken(), app: { name: 'Playlist Converter', build: '1.0.0' } });
     } catch (e) {
-      throw new Error('Apple didn’t accept the developer token. It may have expired (tokens last up to 6 months) or be limited to another website.');
+      const why = e && (e.message || e.errorCode || e.name) ? ` (Apple says: ${e.message || e.errorCode || e.name})` : '';
+      throw new Error('Apple Music wouldn’t start with this developer token' + why + '. Check it in Settings, or reload the page and try again.');
     }
     state.music = window.MusicKit.getInstance();
     return state.music;
