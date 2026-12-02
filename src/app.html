@@ -2178,7 +2178,7 @@ textarea.ask:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px
           if (gone()) return;
           const relaxed = r.relaxed; if (at !== p.size) r = scaleResult(r, p.size);
           r.relaxed = relaxed;
-          prev = r.relaxed; N = r.n; list.push(compact(r));
+          prev = r.relaxed; N = r.nAll ?? r.n; list.push(compact(r));
           const el = (performance.now() - t0) / 1000, left = (el / (f + 1)) * (count - f - 1);
           busy(true, `Frame ${f + 1}/${count} · about ${Math.ceil(left)} s left`, (f + 1) / count);
           draw(list[f]);

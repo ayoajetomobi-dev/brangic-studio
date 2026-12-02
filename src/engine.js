@@ -177,6 +177,32 @@ const Comput = (() => {
   }
 
   // Stage A (slow): where the marks sit on the ball. draft = fewer relaxation passes, for live dragging.
+  // Centre diffusion: share of the original density kept at a point (x, y on the unit ball, nz its depth).
+  // cross: thins outwards from the middle, the rim stays packed. hamburger: thins a band right across
+  // the ball, through the left and right edges, leaving two packed buns.
+  // 100% → 25%: natural thinning with a sparse scatter left behind (4% floor).
+  // 25% → 0%: the middle clears progressively; at 0% it is a near-empty hollow (a light sprinkle stays)
+  // with a gradual fade out to the marks towards the edge (cross) or above and below the band
+  // (hamburger). Spread sets the size of the thinned area.
+  function keepFn(mode, centrePct, reachPct, hollow = true) {
+    if (mode !== 'cross' && mode !== 'hamburger') return () => 1;
+    const cl = (v) => Math.min(1, Math.max(0, v)), c = cl(centrePct / 100), reach = cl(reachPct / 100);
+    if (c >= 1) return () => 1;
+    const h = hollow && c < 0.25 ? (0.25 - c) / 0.25 : 0;   // 0 = scatter, 1 = clean hollow
+    // density left where the thinning is strongest: a 4% scatter, easing to a light 1.2% sprinkle at 0%
+    const CV = 0.04 * (1 - h) + 0.012 * h + 0.96 * c;
+    const sharp = 1 - 0.5 * h;                               // > this share of full thinning reads as fully thinned
+    const CE = 4 - 3.65 * reach, HBW = 0.15 + 0.6 * reach;
+    return (x, y, nz) => {
+      let w;
+      if (mode === 'hamburger') { const u = y / HBW; w = Math.exp(-u * u); }
+      else w = Math.pow(nz, CE);
+      // towards 0%: a gradual fade into the cleared core
+      if (h > 0) w = (1 - h) * w + h * Math.min(1, w / sharp);
+      return 1 - (1 - CV) * w;
+    };
+  }
+
   async function positions(p, size, opt = {}) {
     const maybeYield = yielder(opt, 0, opt.draft ? 1 : 0.88);
     const t0 = Date.now();
@@ -197,22 +223,11 @@ const Comput = (() => {
       return (1 + SP * sh * sh + RP * Math.pow(rim, 2.5)) * keep(x, y, nz);
     };
 
-    // centre diffusion. keep() = share of the original density kept.
-    // cross: thins outwards from the middle; the rim stays packed.
-    // hamburger: thins a horizontal band right across the ball, through the left and right
-    // edges too, so the top and bottom read as two packed buns.
-    // Even at 0% a sparse scatter survives (4% of the density), so it never wipes clean.
-    const CV = p.centreMode === 'off' ? 1 : 0.04 + 0.96 * Math.min(1, Math.max(0, p.centre / 100));
-    const CE = 4 - 3.65 * Math.min(1, Math.max(0, p.centreReach / 100)); // reach 0 → tight centre spot, 1 → reaches the rim
-    const HAM = p.centreMode === 'hamburger';
-    const HBW = 0.15 + 0.6 * Math.min(1, Math.max(0, p.centreReach / 100)); // band half-height
-    function keep(x, y, nz) {
-      if (CV >= 1) return 1;
-      let w;
-      if (HAM) { const u = y / HBW; w = Math.exp(-u * u); }
-      else w = Math.pow(nz, CE);
-      return 1 - (1 - CV) * w;
-    }
+    // centre diffusion (see keepFn): share of the original density kept at each point
+    // marks are laid out with the scatter version; the hollow is then made by removing marks at
+    // random (all of them in the core, fewer towards the edge), which leaves a soft natural edge
+    const keep = keepFn(p.centreMode, p.centre, p.centreReach, false), CV = p.centreMode === 'off' ? 1 : 0;
+    const keepH = keepFn(p.centreMode, p.centre, p.centreReach, true);
     if (CV < 1) {
       // fewer marks rather than the same marks pushed outwards, so the rim keeps its packing
       let a = 0, b = 0;
@@ -284,7 +299,18 @@ const Comput = (() => {
         if (r > LIM) { X[i] *= LIM / r; Y[i] *= LIM / r; }
       }
     }
-    return { key: positionsKey(p, size, opt.draft), plan: pl, n: N, X, Y, L0, L1, relaxed: { X: RX, Y: RY }, draft: !!opt.draft, ms: Date.now() - t0 };
+    // the hollow: each mark kept with probability (hollow density / scatter density); the same
+    // random number per mark every time, so motion frames do not flicker
+    let gone = null;
+    if (CV < 1) {
+      const RH = rng(p.seed + 202);
+      for (let i = 0; i < N; i++) {
+        const u = RH(), nz = Math.sqrt(Math.max(0, 1 - X[i] * X[i] - Y[i] * Y[i]));
+        const kb = keep(X[i], Y[i], nz), kh = keepH(X[i], Y[i], nz), pr = kb > 0 ? Math.min(1, kh / kb) : 0;
+        if (u >= pr) { gone = gone || new Uint8Array(N); gone[i] = 1; }
+      }
+    }
+    return { key: positionsKey(p, size, opt.draft), plan: pl, n: N, X, Y, gone, L0, L1, relaxed: { X: RX, Y: RY }, draft: !!opt.draft, ms: Date.now() - t0 };
   }
 
   // Stage B (fast): turn positions into 0s and 1s. Has its own random stream so it
@@ -292,7 +318,12 @@ const Comput = (() => {
   async function place(pos, p, opt = {}) {
     const maybeYield = yielder(opt, pos.fromCache || pos.draft ? 0 : 0.88, pos.fromCache || pos.draft ? 1 : 0.12);
     const t0 = Date.now();
-    const { plan: pl, n: N, X, Y, L0, L1 } = pos;
+    const { plan: pl, L0, L1 } = pos, nAll = pos.n;
+    let N = pos.n, X = pos.X, Y = pos.Y;
+    if (pos.gone) {   // marks removed for a hollow centre take no space
+      const keepI = []; for (let i = 0; i < nAll; i++) if (!pos.gone[i]) keepI.push(i);
+      N = keepI.length; X = Float64Array.from(keepI, (i) => pos.X[i]); Y = Float64Array.from(keepI, (i) => pos.Y[i]);
+    }
     const R = rng(p.seed + 7919);
     // ---------- 3. marks in output pixels ----------
     const S = pl.size, RP_ = pl.radius, D = pl.grain, rad = D / 2;
@@ -324,7 +355,7 @@ const Comput = (() => {
 
     const out = await assign({ N, PX, PY, UX, UY, HALF, halfMax, D, lw, rad, gap, W: S, H: S }, p, R, maybeYield);
     return {
-      kind: 'sphere', size: S, width: S, height: S, plan: pl, grain: D, rad, lw, n: N, x: PX, y: PY, ux: UX, uy: UY, half: HALF,
+      kind: 'sphere', size: S, width: S, height: S, plan: pl, grain: D, rad, lw, n: N, nAll, x: PX, y: PY, ux: UX, uy: UY, half: HALF,
       ...out, draft: pos.draft, ms: Date.now() - t0 + (pos.fromCache ? 0 : pos.ms),
     };
   }
@@ -781,14 +812,8 @@ const Comput = (() => {
   // =================== motion helpers ===================
   // share of the logo's marks kept by centre diffusion at a given centre density (0 … 100)
   function diffusionKeep(p, centrePct) {
-    const mode = p.centreMode === 'hamburger' ? 'hamburger' : 'cross';
-    const cl = (v) => Math.min(1, Math.max(0, v));
-    const CV = 0.04 + 0.96 * cl(centrePct / 100), CE = 4 - 3.65 * cl(p.centreReach / 100), HBW = 0.15 + 0.6 * cl(p.centreReach / 100);
-    return (x, y) => {
-      if (CV >= 1) return 1;
-      const w = mode === 'hamburger' ? Math.exp(-((y / HBW) ** 2)) : Math.pow(Math.sqrt(Math.max(0, 1 - x * x - y * y)), CE);
-      return 1 - (1 - CV) * w;
-    };
+    const k = keepFn(p.centreMode === 'hamburger' ? 'hamburger' : 'cross', centrePct, p.centreReach);
+    return (x, y) => k(x, y, Math.sqrt(Math.max(0, 1 - x * x - y * y)));
   }
   // one animated SVG: the marks appear in batches, in a random order
   function buildUpSvg(res, p, seconds = 3, groups = 24, loop = false) {
