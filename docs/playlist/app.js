@@ -18,6 +18,7 @@
     progress: null,    // { done, total } while matching
     dest: 'new',
     existingLoaded: false,
+    openRow: -1,       // the row whose versions are showing
   };
 
   // ---------- Settings (this browser only; config.js values are the fallback) ----------
@@ -353,7 +354,7 @@
     } else {
       const c = counts();
       $('match-hint').textContent = c.check || c.missing
-        ? 'Look over the songs marked Check, and search again for any not found. Untick anything you don’t want.'
+        ? 'Look over the songs marked Check. ··· on a row shows other versions and a search. Untick anything you don’t want.'
         : 'Every song was found. Untick anything you don’t want.';
     }
     renderAll();
@@ -405,74 +406,95 @@
   const pickedSong = (t) => (t && t.pick >= 0 && t.candidates[t.pick] ? t.candidates[t.pick].song : null);
   const previewOf = (song) => song && song.attributes.previews && song.attributes.previews[0] && song.attributes.previews[0].url;
 
+  const MORE = 'M3 8a1.5 1.5 0 1 0 3 0 1.5 1.5 0 0 0-3 0zM6.5 8a1.5 1.5 0 1 0 3 0 1.5 1.5 0 0 0-3 0zM10 8a1.5 1.5 0 1 0 3 0 1.5 1.5 0 0 0-3 0z';
+  const songLine = (song) => [song.attributes.artistName, song.attributes.albumName].filter(Boolean).join(' · ');
+
+  // Every row has the same five cells in the same place, so the columns line up down the list.
   function rowFor(t) {
     const song = pickedSong(t);
     const current = player.t === t;
-    const li = el('li', { class: 'row' + (t.include ? '' : ' excluded') + (current ? ' playing' : ''), 'data-i': t.i });
+    const open = state.openRow === t.i;
+    const li = el('li', { class: 'row' + (t.include ? '' : ' excluded') + (current ? ' playing' : '') + (open ? ' open' : ''), 'data-i': t.i });
 
     li.append(el('div', { class: 'idx' },
       el('input', {
         type: 'checkbox', class: 'tick', checked: t.include, disabled: !song, 'aria-label': 'Include ' + t.raw,
         onchange: (e) => { t.include = e.target.checked; li.classList.toggle('excluded', !t.include); renderPlayer(); },
       }),
-      String(t.i + 1)));
-    li.append(el('div', { class: 'yt' }, el('div', { class: 't' }, t.raw),
-      el('div', { class: 'm' }, t.channel ? t.channel.replace(/\s+-\s+Topic$/, '') : 'Pasted')));
+      el('span', {}, String(t.i + 1))));
+
+    const from = t.channel ? t.channel.replace(/\s+-\s+Topic$/, '') : 'Pasted';
+    li.append(el('div', { class: 'yt' },
+      el('div', { class: 't', title: t.raw }, t.raw),
+      el('div', { class: 'm', title: from }, from)));
 
     const am = el('div', { class: 'am' });
     if (song) {
       am.append(artImg(artwork(song, 80)));
-      am.append(el('div', { style: 'min-width:0' }, el('div', { class: 't' }, song.attributes.name),
-        el('div', { class: 'm' }, [song.attributes.artistName, song.attributes.albumName].filter(Boolean).join(' · '))));
+      am.append(el('div', { class: 'txt' },
+        el('div', { class: 't', title: song.attributes.name }, song.attributes.name),
+        el('div', { class: 'm', title: songLine(song) }, songLine(song))));
     } else {
-      am.append(el('span', { class: 'none' }, t.status === 'wait' ? '' : 'Nothing close on Apple Music'));
+      am.append(el('span', { class: 'art' }));
+      am.append(el('div', { class: 'txt' }, el('div', { class: 'none' }, t.status === 'wait' ? 'Searching…' : 'Nothing close on Apple Music')));
     }
     li.append(am);
 
-    const ctl = el('div', { class: 'ctl' });
-    ctl.append(el('span', { class: 'pill ' + t.status }, LABEL[t.status]));
-    if (previewOf(song)) {
-      const on = current && player.playing;
-      ctl.append(el('button', {
-        type: 'button', class: 'round', title: on ? 'Pause preview' : 'Play a preview', 'aria-label': on ? 'Pause preview' : 'Play a preview',
+    li.append(el('div', { class: 'status' }, el('span', { class: 'pill ' + t.status }, LABEL[t.status])));
+
+    const on = current && player.playing;
+    const canPlay = !!previewOf(song);
+    li.append(el('div', { class: 'act' },
+      el('button', {
+        type: 'button', class: 'round', disabled: !canPlay,
+        title: on ? 'Pause preview' : 'Play a preview', 'aria-label': on ? 'Pause preview' : 'Play a preview',
         onclick: () => (on ? pausePreview() : playPreview(t)),
-      }, icon(on ? PAUSE : PLAY)));
-    }
-    if (t.candidates.length > 1 || (t.pick < 0 && t.candidates.length)) {
-      ctl.append(el('select', {
-        'aria-label': 'Other versions',
-        onchange: (e) => { if (player.t === t) stopPreview(); t.pick = +e.target.value; t.include = true; t.status = 'matched'; t.manual = true; renderRow(t); renderStats(); },
-      }, t.pick < 0 ? el('option', { value: '', disabled: true, selected: true }, 'Closest results…') : null,
-      t.candidates.map((c, k) => el('option', { value: k, selected: k === t.pick },
-        `${c.song.attributes.name} – ${c.song.attributes.artistName}${c.song.attributes.albumName ? ' (' + c.song.attributes.albumName + ')' : ''}`))));
-    }
-    if (t.status !== 'wait') ctl.append(el('button', { type: 'button', class: 'btn ghost small', onclick: () => toggleFind(li, t) }, 'Search'));
-    li.append(ctl);
+      }, icon(on ? PAUSE : PLAY)),
+      el('button', {
+        type: 'button', class: 'round more', disabled: t.status === 'wait', 'aria-expanded': String(open),
+        title: 'Change the match', 'aria-label': 'Change the match',
+        onclick: () => { const was = state.openRow; state.openRow = open ? -1 : t.i; renderRow(state.tracks[was]); renderRow(t); },
+      }, icon(MORE))));
+
+    if (open) li.append(changer(t));
     return li;
   }
 
-  function toggleFind(li, t) {
-    const open = li.querySelector('.find');
-    if (open) { open.remove(); return; }
+  function choose(t, k) {
+    if (player.t === t) stopPreview();
+    t.pick = k; t.include = true; t.status = 'matched'; t.manual = true;
+    renderRow(t); renderStats();
+  }
+
+  // Under an open row: the other versions found, and a search box.
+  function changer(t) {
+    const box = el('div', { class: 'alts' });
+    if (t.candidates.length) {
+      box.append(el('div', { class: 'alts-h' }, 'Versions on Apple Music'));
+      box.append(el('ul', {}, t.candidates.map((c, k) => el('li', {},
+        el('button', { type: 'button', class: 'alt' + (k === t.pick ? ' on' : ''), onclick: () => choose(t, k) },
+          artImg(artwork(c.song, 64)),
+          el('span', { class: 'txt' },
+            el('span', { class: 't' }, c.song.attributes.name),
+            el('span', { class: 'm' }, songLine(c.song))),
+          el('span', { class: 'use' }, k === t.pick ? 'Using' : 'Use'))))));
+    }
     const input = el('input', { type: 'text', value: t.parsed.query || t.raw, 'aria-label': 'Search Apple Music' });
-    const go = el('button', { type: 'submit', class: 'btn small' }, 'Find');
-    const form = el('form', {
+    const go = el('button', { type: 'submit', class: 'btn small' }, 'Search');
+    box.append(el('form', {
       class: 'find',
       onsubmit: async (e) => {
         e.preventDefault();
         go.disabled = true;
         try {
           const songs = await searchSongs(input.value.trim());
-          if (!songs.length) { go.disabled = false; go.textContent = 'No results'; setTimeout(() => { go.textContent = 'Find'; }, 1500); return; }
-          if (player.t === t) stopPreview();
+          if (!songs.length) { go.disabled = false; go.textContent = 'No results'; setTimeout(() => { go.textContent = 'Search'; }, 1500); return; }
           t.candidates = M.rank(t.parsed, songs).slice(0, 8);
-          t.pick = 0; t.include = true; t.status = 'matched'; t.manual = true;
-          renderRow(t); renderStats();
+          choose(t, 0);
         } catch (err) { go.disabled = false; go.textContent = 'Try again'; say('save-status', err.message, true); }
       },
-    }, input, go);
-    li.append(form);
-    input.focus(); input.select();
+    }, input, go));
+    return box;
   }
 
   function visible(t) { return state.filter === 'all' || t.status === state.filter; }
