@@ -588,6 +588,8 @@ textarea.ask:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px
     ],
     diffRows: [
       ['centre', 'Centre density', 0, 100, 1, pct],
+      ['centreMid', 'Middle density', 0, 100, 1, pct],
+      ['centreEdge', 'Edge density', 0, 100, 1, pct],
       ['centreReach', 'Spread', 0, 100, 1, pct],
     ],
     toneRows: [
@@ -1614,6 +1616,9 @@ textarea.ask:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px
     $('sizeLab').textContent = p.source === 'sphere' || p.source === 'logo' ? 'Size' : 'Width';
     $('invert').checked = !!p.imgInvert; $('knockout').checked = !!p.imgKnockout;
     $('diffRows').hidden = p.centreMode === 'off';
+    { const halo = p.centreMode === 'halo';   // a halo is a range: centre, middle and edge
+      inputs.centreMid.row.hidden = inputs.centreEdge.row.hidden = !halo;
+      inputs.centreReach.row.querySelector('label').textContent = halo ? 'Middle position' : 'Spread'; }
     syncGrad(); if (single && ui.mode === 'single' && !MOT.playing) drawGrad(); else $('gov').innerHTML = '';
     const radialLogo = p.source === 'sphere' && p.direction === 'radial';
     const img = p.source === 'image', scn = p.source === 'scene';

@@ -499,7 +499,9 @@ const Comput = (() => {
     // centre diffusion: how much of the original density the centre keeps (100 = untouched)
     centre: 35,          // % density left in the thinned area (a sparse scatter always survives)
     centreReach: 50,     // % how far the thinning spreads
-    centreMode: 'off',   // 'off', 'cross' (thins out from the middle) or 'hamburger' (a band across the middle)
+    centreMode: 'off',   // 'off', 'cross' (thins out from the middle), 'hamburger' (a band across the middle) or 'halo' (a ring at the edge)
+    centreMid: 15,       // halo: % density kept between the middle and the edge…
+    centreEdge: 65,      // …and at the edge itself; centre, middle and edge blend like a gradient (Spread places the middle)
     // marks
     lineShare: 0.6, lineLength: 1.9, lineWeight: 0.8,
     direction: 'radial', radialFrom: 'centre', foreshorten: 0.4,
@@ -655,7 +657,7 @@ const Comput = (() => {
 
   // Settings that move the marks. Anything else (0s and 1s, colour) reuses the positions.
   const POSITION_KEYS = ['base', 'baseMarks', 'grainBase', 'growth', 'minGrain', 'maxMarks', 'lightX', 'lightY',
-    'shadowPacking', 'rimPacking', 'centre', 'centreReach', 'centreMode', 'organic', 'seed'];
+    'shadowPacking', 'rimPacking', 'centre', 'centreReach', 'centreMode', 'centreMid', 'centreEdge', 'organic', 'seed'];
   function positionsKey(p, size, draft) {
     return size + '|' + (draft ? 'd' : 'f') + '|' + POSITION_KEYS.map((k) => p[k]).join('|');
   }
@@ -668,19 +670,23 @@ const Comput = (() => {
   // 25% → 0%: the middle clears progressively; at 0% it is a near-empty hollow (a light sprinkle stays)
   // with a gradual fade out to the marks towards the edge (cross) or above and below the band
   // (hamburger). Spread sets the size of the thinned area.
-  function keepFn(mode, centrePct, reachPct, hollow = true) {
+  function keepFn(mode, centrePct, reachPct, hollow = true, ex = {}) {
     if (mode !== 'cross' && mode !== 'hamburger' && mode !== 'halo') return () => 1;
     const cl = (v) => Math.min(1, Math.max(0, v)), c = cl(centrePct / 100), reach = cl(reachPct / 100);
-    if (c >= 1) return () => 1;
     if (mode === 'halo') {
-      // only a ring at the edge keeps its marks; the middle keeps Centre density (0% = nothing at all).
-      // Spread sets how thick the ring is. Laid out with a 4% floor, then the rest are removed.
-      const T = 0.1 + 0.5 * reach, r0 = 1 - T, CV = hollow ? c : Math.max(c, 0.04);
+      // a range, like a gradient: Centre density in the middle, Middle density at Spread's point,
+      // Edge density at the rim, blended smoothly between them. Laid out with a 4% floor, then the
+      // rest are removed, so 0% really is empty.
+      const mid = cl((ex.mid ?? 15) / 100), edge = cl((ex.edge ?? 65) / 100), m = 0.3 + 0.55 * reach;
+      if (c >= 1 && mid >= 1 && edge >= 1) return () => 1;
+      const sm = (t) => t * t * (3 - 2 * t), F = hollow ? 0 : 0.04;
       return (x, y) => {
-        const rr = Math.sqrt(x * x + y * y), t = Math.min(1, Math.max(0, (rr - (r0 - 0.25 * T)) / (0.5 * T)));
-        return 1 - (1 - CV) * (1 - t * t * (3 - 2 * t));
+        const rr = Math.min(1, Math.sqrt(x * x + y * y));
+        const k = rr < m ? c + (mid - c) * sm(rr / m) : mid + (edge - mid) * sm((rr - m) / (1 - m));
+        return Math.max(F, k);
       };
     }
+    if (c >= 1) return () => 1;
     const h = hollow && c < 0.25 ? (0.25 - c) / 0.25 : 0;   // 0 = scatter, 1 = clean hollow
     // density left where the thinning is strongest: a 4% scatter, easing to a light 1.2% sprinkle at 0%
     const CV = 0.04 * (1 - h) + 0.012 * h + 0.96 * c;
@@ -719,8 +725,9 @@ const Comput = (() => {
     // centre diffusion (see keepFn): share of the original density kept at each point
     // marks are laid out with the scatter version; the hollow is then made by removing marks at
     // random (all of them in the core, fewer towards the edge), which leaves a soft natural edge
-    const keep = keepFn(p.centreMode, p.centre, p.centreReach, false), CV = p.centreMode === 'off' ? 1 : 0;
-    const keepH = keepFn(p.centreMode, p.centre, p.centreReach, true);
+    const ex = { mid: p.centreMid, edge: p.centreEdge };
+    const keep = keepFn(p.centreMode, p.centre, p.centreReach, false, ex), CV = p.centreMode === 'off' ? 1 : 0;
+    const keepH = keepFn(p.centreMode, p.centre, p.centreReach, true, ex);
     if (CV < 1) {
       // fewer marks rather than the same marks pushed outwards, so the rim keeps its packing
       let a = 0, b = 0;
@@ -1305,7 +1312,10 @@ const Comput = (() => {
   // =================== motion helpers ===================
   // share of the logo's marks kept by centre diffusion at a given centre density (0 … 100)
   function diffusionKeep(p, centrePct) {
-    const k = keepFn(p.centreMode === 'hamburger' || p.centreMode === 'halo' ? p.centreMode : 'cross', centrePct, p.centreReach);
+    // Diffusion motion runs Centre density from 100% to its setting; a halo's middle and edge follow in step
+    const f = p.centre < 100 ? Math.min(1, Math.max(0, (100 - centrePct) / (100 - Math.min(99, p.centre)))) : 0;
+    const ex = { mid: 100 - f * (100 - (p.centreMid ?? 15)), edge: 100 - f * (100 - (p.centreEdge ?? 65)) };
+    const k = keepFn(p.centreMode === 'hamburger' || p.centreMode === 'halo' ? p.centreMode : 'cross', centrePct, p.centreReach, true, ex);
     return (x, y) => k(x, y, Math.sqrt(Math.max(0, 1 - x * x - y * y)));
   }
   // one animated SVG: the marks appear in batches, in a random order
@@ -2507,6 +2517,8 @@ if (typeof module !== 'undefined') module.exports = ComputPrompts;
     ],
     diffRows: [
       ['centre', 'Centre density', 0, 100, 1, pct],
+      ['centreMid', 'Middle density', 0, 100, 1, pct],
+      ['centreEdge', 'Edge density', 0, 100, 1, pct],
       ['centreReach', 'Spread', 0, 100, 1, pct],
     ],
     toneRows: [
@@ -3533,6 +3545,9 @@ if (typeof module !== 'undefined') module.exports = ComputPrompts;
     $('sizeLab').textContent = p.source === 'sphere' || p.source === 'logo' ? 'Size' : 'Width';
     $('invert').checked = !!p.imgInvert; $('knockout').checked = !!p.imgKnockout;
     $('diffRows').hidden = p.centreMode === 'off';
+    { const halo = p.centreMode === 'halo';   // a halo is a range: centre, middle and edge
+      inputs.centreMid.row.hidden = inputs.centreEdge.row.hidden = !halo;
+      inputs.centreReach.row.querySelector('label').textContent = halo ? 'Middle position' : 'Spread'; }
     syncGrad(); if (single && ui.mode === 'single' && !MOT.playing) drawGrad(); else $('gov').innerHTML = '';
     const radialLogo = p.source === 'sphere' && p.direction === 'radial';
     const img = p.source === 'image', scn = p.source === 'scene';
