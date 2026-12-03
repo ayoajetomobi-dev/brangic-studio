@@ -170,6 +170,18 @@ details.more[open] > summary .pm::before { content: "–" } details.more:not([op
 .view.scene { touch-action: none; cursor: grab } .view.scene.grabbing { cursor: grabbing }
 .view.scene.drawing, .view.scene.drawing canvas { cursor: crosshair }
 #ov .dp { fill: #121312; stroke: #f4f5f2; stroke-width: 1.5; vector-effect: non-scaling-stroke }
+/* gradient handles on the canvas */
+.board #gov { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible }
+#gov .gl { stroke: #f4f5f2; stroke-width: 3.5; vector-effect: non-scaling-stroke; fill: none; opacity: .9 }
+#gov .gl2 { stroke: #121312; stroke-width: 1.25; vector-effect: non-scaling-stroke; fill: none; stroke-dasharray: 5 4 }
+#gov .gh { fill: #f4f5f2; stroke: #121312; stroke-width: 1.5; vector-effect: non-scaling-stroke; pointer-events: all; cursor: grab }
+#gov .gs { stroke: #f4f5f2; stroke-width: 2.5; vector-effect: non-scaling-stroke; pointer-events: all; cursor: grab }
+#gov .gs.on { stroke: #121312 }
+#gov text { font: 600 10px var(--font); fill: #121312; paint-order: stroke; stroke: #f4f5f2; stroke-width: 3px; letter-spacing: .06em; pointer-events: none }
+/* gradient bar in the Colour panel */
+.gbar { position: relative; height: 22px; border-radius: 999px; outline: 1px solid var(--rule); cursor: copy; margin: 4px 9px }
+.gbar .gk { position: absolute; top: 50%; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; border: 2px solid var(--panel); outline: 1px solid var(--ink); cursor: grab; padding: 0 }
+.gbar .gk[aria-pressed=true] { outline: 2px solid var(--ink); width: 18px; height: 18px; margin: -9px 0 0 -9px }
 #ov .dp.first { fill: #f4f5f2; stroke: #121312 }
 #ov .an { fill: #f4f5f2; stroke: #121312; stroke-width: 1.25; vector-effect: non-scaling-stroke }
 #ov .an.on { fill: #121312; stroke: #f4f5f2 }
@@ -354,6 +366,18 @@ textarea.ask:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px
           <div class="field"><span class="unit">BG</span><input id="bg" type="text" spellcheck="false" aria-label="Background colour hex"><input id="bgPick" type="color" aria-label="Pick background colour"></div>
         </div>
         <label class="toggle">Transparent background<input type="checkbox" id="transparent"></label>
+        <div class="group-t" data-nologo>Gradient</div>
+        <div class="seg" id="gradSeg" role="group" aria-label="Gradient" data-nologo></div>
+        <div id="gradBox" data-nologo>
+          <div class="gbar" id="gbar"></div>
+          <div class="pair" style="margin-top:10px">
+            <div class="field"><span class="unit">STOP</span><input id="gstop" type="text" spellcheck="false" aria-label="Stop colour hex"><input id="gstopPick" type="color" aria-label="Pick stop colour"></div>
+            <button class="btn ghost" id="gstopDel">Remove</button>
+          </div>
+          <label class="toggle" style="margin-top:10px">Show handles<input type="checkbox" id="gradEdit"></label>
+          <label class="toggle">Halation (edges only)<input type="checkbox" id="halation"></label>
+          <div class="rows" id="halRows"></div>
+        </div>
       </section>
 
       <details class="more" id="more" data-nologo>
@@ -410,7 +434,7 @@ textarea.ask:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px
       </div>
       <div class="bar"><i id="bar"></i></div>
       <div class="view" id="view">
-        <div class="board" id="board"><span class="tag lab" id="boardTag"></span><canvas id="cv"></canvas><canvas id="gl"></canvas><svg id="ov" aria-hidden="true"></svg><img id="rspImg" alt="Responsive preview" hidden></div>
+        <div class="board" id="board"><span class="tag lab" id="boardTag"></span><canvas id="cv"></canvas><canvas id="gl"></canvas><svg id="ov" aria-hidden="true"></svg><svg id="gov" aria-label="Gradient handles"></svg><img id="rspImg" alt="Responsive preview" hidden></div>
       <div class="empty" id="emptyMsg" hidden></div>
       </div>
       <div class="dock" id="sceneDock" role="toolbar" aria-label="Scene tools" hidden>
@@ -476,7 +500,7 @@ textarea.ask:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px
     if (p.source !== 'logo') return p;
     const o = { ...p }; for (const k of ORIGINAL_KEYS) o[k] = D[k];
     // the designer's grain: every mark ~1.06 px, as in the shared logo at its own size (growth 0 keeps it there)
-    return Object.assign(o, { source: 'sphere', color: p.logoColor, background: p.logoBg, growth: 0, minGrain: 0.5, maxMarks: LOGO_MAX_MARKS });
+    return Object.assign(o, { source: 'sphere', color: p.logoColor, background: p.logoBg, growth: 0, minGrain: 0.5, maxMarks: LOGO_MAX_MARKS, gradType: 'off' });
   }
   const CK = () => (p.source === 'logo' ? ['logoColor', 'logoBg'] : ['color', 'background']);
   // Logo and The Orb: up to 1024 px every mark keeps its ~1 px grain, so it always reads as fine particles.
@@ -497,7 +521,7 @@ textarea.ask:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px
     return at === size ? r : scaleResult(r, size);
   }
   const fileKind = () => ({ sphere: 'orb', logo: 'logo', scene: 'scene' }[p.source] || 'illustration');
-  const POS = new Set(Comput.POSITION_KEYS), TONE = new Set(Comput.TONE_KEYS);
+  const POS = new Set(Comput.POSITION_KEYS), TONE = new Set(Comput.TONE_KEYS), GRAD = new Set(Comput.GRAD_KEYS);
   const SIZES = [32, 64, 128, 256, 512, 1024, 2048, 4096];
   const KEY = 'comput.v5';
   let p = { ...D };
@@ -558,6 +582,10 @@ textarea.ask:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px
   // ---------- slider rows ----------
   const f2 = (v) => (+v).toFixed(2), pct = (v) => `${Math.round(v)}%`, int = (v) => Math.round(v).toLocaleString('en-GB');
   const ROWS = {
+    halRows: [
+      ['halationWidth', 'Edge width', 5, 100, 1, pct],
+      ['halationBlend', 'Blend', 0, 100, 1, pct],
+    ],
     diffRows: [
       ['centre', 'Centre density', 0, 100, 1, pct],
       ['centreReach', 'Spread', 0, 100, 1, pct],
@@ -628,7 +656,17 @@ textarea.ask:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px
     sync(); return sync;
   }
   const syncs = [
-    seg('diffSeg', [['off', 'Off'], ['cross', 'Cross'], ['hamburger', 'Hamburger']], () => p.centreMode, (v) => { p.centreMode = v; changed('centreMode'); }),
+    seg('diffSeg', [['off', 'Off'], ['cross', 'Cross'], ['hamburger', 'Hamburger'], ['halo', 'Halo']], () => p.centreMode, (v) => {
+      if (v === 'halo' && p.centreMode !== 'halo') p.centre = 0;   // a halo: nothing left in the middle
+      p.centreMode = v; changed('centreMode');
+    }),
+    seg('gradSeg', [['off', 'Off'], ['linear', 'Linear'], ['radial', 'Radial'], ['angular', 'Angular']], () => p.gradType, (v) => {
+      if (v !== p.gradType && v !== 'off') {   // each type starts from handles that suit it
+        const home = { linear: [0.2, 0.2, 0.8, 0.8], radial: [0.5, 0.5, 0.94, 0.5], angular: [0.5, 0.5, 0.5, 0.06] }[v];
+        [p.gradAX, p.gradAY, p.gradBX, p.gradBY] = home;
+      }
+      p.gradType = v; if (v !== 'off') ui.gradEdit = true; changed('gradType');
+    }),
     seg('srcSeg', [['logo', 'Logo'], ['sphere', 'The Orb'], ['scene', 'Scene'], ['image', 'Picture']], () => p.source, (v) => {
       p.source = v;
       if (v === 'logo' && ui.mode !== 'single') { ui.mode = 'single'; save(); applyMode(); }
@@ -1255,6 +1293,7 @@ textarea.ask:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px
     setPts(sh, P);
   }
   function drawGizmo() {
+    if (typeof drawGrad === 'function' && single) drawGrad();
     if (DRAW && p.source === 'scene' && ui.mode === 'single') { drawDrawing(); return; }
     const esh = editShape(); if (esh && !esh.hidden) { drawPathEdit(esh); return; }
     const sel = SEL(), show = p.source === 'scene' && ui.mode === 'single' && sel && !sel.hidden;
@@ -1575,6 +1614,7 @@ textarea.ask:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px
     $('sizeLab').textContent = p.source === 'sphere' || p.source === 'logo' ? 'Size' : 'Width';
     $('invert').checked = !!p.imgInvert; $('knockout').checked = !!p.imgKnockout;
     $('diffRows').hidden = p.centreMode === 'off';
+    syncGrad(); if (single && ui.mode === 'single' && !MOT.playing) drawGrad(); else $('gov').innerHTML = '';
     const radialLogo = p.source === 'sphere' && p.direction === 'radial';
     const img = p.source === 'image', scn = p.source === 'scene';
     const form = scn || (img && p.normalSource !== 'none'), lit = scn || (form && p.imgLight === 'light');
@@ -1606,7 +1646,10 @@ textarea.ask:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px
   function changed(k, live = false) {
     if (MOT.frames || MOT.playing) { stopMotion(true); syncMotion(); }
     save(); if (k !== 'lightX' && k !== 'iLightX' && !(live && k === 'scene')) syncAll();
-    if (k === 'color' || k === 'background') { if (single) draw(single); if (gpuLive() && $('gl').classList.contains('on')) requestGPU(); if (rspResults.length) composeRsp(); return; }
+    if (k === 'color' || k === 'background' || GRAD.has(k)) {
+      if (single) draw(single);
+      // the live scene preview draws one colour only: with a gradient, show the exact render when it is current
+      if (gpuLive() && $('gl').classList.contains('on')) { if (Comput.gradOn(eng()) && single && single.ver === sceneVer) showExact(); else requestGPU(); } if (rspResults.length) composeRsp(); return; }
     if (gpuLive() && k !== 'size' && k !== 'seed') { sceneTouched(live); return; }
     const slow = POS.has(k) || TONE.has(k) || ['all', 'size', 'source', 'image', 'markPx', 'ink', 'normalSource', 'inflateRound', 'normalFlipY', 'scene', 'imgKnockout'].includes(k);
     if (live && slow) { finalDue = true; schedule(true, 30); }
@@ -1665,7 +1708,7 @@ textarea.ask:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px
         out.push(r);
       }
       if (live && ver !== sceneVer) return;     // the scene moved on: keep the live preview
-      if (still) { single = out[0]; $('emptyMsg').hidden = true; if (!MOT.playing) { draw(single); if (p.source === 'scene') showExact(); } } else { rspResults = out; composeRsp(); }
+      if (still) { single = out[0]; single.ver = ver; $('emptyMsg').hidden = true; if (!MOT.playing) { draw(single); if (p.source === 'scene') showExact(); } } else { rspResults = out; composeRsp(); }
       reads();
       busy(false, draft ? 'Preview · full detail on release' : 'Ready');
       if (draft && finalDue && !dragging()) schedule(false, 0);
@@ -1696,26 +1739,166 @@ textarea.ask:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px
     return Math.max(0.02, Math.min(1, w / W, (h > 80 ? h : w * 1.5) / H));
   }
   // r: a result, or a compact motion frame (hx/hy instead of ux/uy/half); vis: optional per-mark visibility
+  // a canvas gradient for the settings in E, in the result's own pixels
+  function canvasGrad(ctx, E, g) {
+    const G = E.gradType === 'radial' ? ctx.createRadialGradient(g.ax, g.ay, 0, g.ax, g.ay, Math.hypot(g.bx - g.ax, g.by - g.ay) || 1)
+      : E.gradType === 'angular' ? ctx.createConicGradient(Math.atan2(g.by - g.ay, g.bx - g.ax), g.ax, g.ay)
+      : ctx.createLinearGradient(g.ax, g.ay, g.bx, g.by);
+    for (const [o, c] of Comput.gradStopsOf(E)) G.addColorStop(o, c);
+    return G;
+  }
   function paintMarks(ctx, r, vis, opt = {}) {
+    const E = opt.E || eng(), col = opt.color || E.color, plan = Comput.paintPlan(r, E);
+    if (!plan) return paintSet(ctx, r, vis, opt, col, null);
+    const grad = canvasGrad(ctx, E, plan.g);
+    if (!plan.edge) return paintSet(ctx, r, vis, opt, grad, null);
+    paintSet(ctx, r, vis, opt, col, (i) => !plan.edge[i]);    // halation: the inside keeps the mark colour…
+    paintSet(ctx, r, vis, opt, grad, (i) => plan.edge[i]);    // …and the edges take the gradient
+  }
+  // r: a result, or a compact motion frame (hx/hy instead of ux/uy/half); vis: optional per-mark visibility
+  function paintSet(ctx, r, vis, opt, col, keep) {
     // drawn in batches: browsers silently drop a single path with hundreds of thousands of parts
-    const { x, y, shape, n, rad } = r, hxA = r.hx, hyA = r.hy, B = 20000, col = opt.color || eng().color;
+    const { x, y, shape, n, rad } = r, hxA = r.hx, hyA = r.hy, B = 20000;
     // optional band of rows (PNG strips): skip marks that cannot reach it
     const reach = 8 * rad + (r.lw || 0);   // comfortably more than a circle or half a pill
     const y0 = opt.y0 ?? -Infinity, y1 = opt.y1 ?? Infinity, inBand = (i) => y[i] > y0 - reach && y[i] < y1 + reach;
+    const on = (i) => (!vis || vis[i]) && (!keep || keep(i)) && inBand(i);
     ctx.fillStyle = col; ctx.beginPath(); let c = 0;
-    for (let i = 0; i < n; i++) if (shape[i] === 0 && (!vis || vis[i]) && inBand(i)) {
+    for (let i = 0; i < n; i++) if (shape[i] === 0 && on(i)) {
       ctx.moveTo(x[i] + rad, y[i]); ctx.arc(x[i], y[i], rad, 0, 6.2832);
       if (++c === B) { ctx.fill(); ctx.beginPath(); c = 0; }
     }
     ctx.fill();
     ctx.strokeStyle = col; ctx.lineWidth = r.lw; ctx.lineCap = 'round'; ctx.beginPath(); c = 0;
-    for (let i = 0; i < n; i++) if (shape[i] === 1 && (!vis || vis[i]) && inBand(i)) {
+    for (let i = 0; i < n; i++) if (shape[i] === 1 && on(i)) {
       const hx = hxA ? hxA[i] : r.ux[i] * r.half[i], hy = hyA ? hyA[i] : r.uy[i] * r.half[i];
       ctx.moveTo(x[i] - hx, y[i] - hy); ctx.lineTo(x[i] + hx, y[i] + hy);
       if (++c === B) { ctx.stroke(); ctx.beginPath(); c = 0; }
     }
     ctx.stroke();
   }
+
+  // ---------- gradient: handles on the canvas, and the bar in the Colour panel ----------
+  const gov = $('gov');
+  // in a scene the handles show when no shape is selected, so they never sit on a shape's own handles
+  const gradShown = () => Comput.gradOn(eng()) && ui.gradEdit !== false && ui.mode === 'single' && !!single && !MOT.playing &&
+    (p.source !== 'scene' || (!SEL() && !DRAW && !editShape()));
+  let gdrag = null, graf = 0;   // the handle being dragged
+  function gradHandles(on) {
+    if (on === (ui.gradEdit !== false)) return;
+    ui.gradEdit = on; save();
+    if (on && p.source === 'scene' && ui.sel !== -1) { ui.sel = -1; syncScene(); drawGizmo(); }   // a selected shape would hide them
+    syncGrad(); drawGrad();
+  }
+  function drawGrad() {
+    const gov = $('gov');   // (also called from drawGizmo, which can run before the handles are set up)
+    if (!gradShown()) { gov.innerHTML = ''; return; }
+    const W = single.width, H = single.height, cw = parseFloat($('cv').style.width) || W, ch = parseFloat($('cv').style.height) || H;
+    gov.setAttribute('viewBox', `0 0 ${W} ${H}`); gov.style.width = cw + 'px'; gov.style.height = ch + 'px';
+    const k = W / cw, g = Comput.gradGeom(p, W, H), R = Math.hypot(g.bx - g.ax, g.by - g.ay), a0 = Math.atan2(g.by - g.ay, g.bx - g.ax);
+    // colour stops sit just beside the line (inside the circle for angular), so the end ones never hide under a handle
+    const off = 15 * k, nx = -Math.sin(a0) * off, ny = Math.cos(a0) * off, Ri = Math.max(R * 0.5, R - off);
+    const at = (t) => (p.gradType === 'linear' ? [g.ax + (g.bx - g.ax) * t + nx, g.ay + (g.by - g.ay) * t + ny]
+      : p.gradType === 'radial' ? [g.ax + Math.cos(a0) * R * t + nx, g.ay + Math.sin(a0) * R * t + ny]
+      : [g.ax + Math.cos(a0 + t * 6.2832) * Ri, g.ay + Math.sin(a0 + t * 6.2832) * Ri]);
+    let o = '';
+    // the size circle shows only while a handle is held, so it is never mistaken for part of the artwork
+    if (p.gradType !== 'linear' && gdrag) o += `<circle class="gl" cx="${g.ax}" cy="${g.ay}" r="${R}"/><circle class="gl2" cx="${g.ax}" cy="${g.ay}" r="${R}"/>`;
+    o += `<line class="gl" x1="${g.ax}" y1="${g.ay}" x2="${g.bx}" y2="${g.by}"/><line class="gl2" x1="${g.ax}" y1="${g.ay}" x2="${g.bx}" y2="${g.by}"/>`;
+    (p.gradStops || []).forEach(([t, c], i) => { const [sx, sy] = at(t); o += `<circle class="gs${i === ui.gstop ? ' on' : ''}" data-s="${i}" cx="${sx}" cy="${sy}" r="${6 * k}" fill="${c}"/>`; });
+    const lab = (x, y, t) => `<text x="${x}" y="${y - 13 * k}" text-anchor="middle" style="font-size:${10 * k}px">${t}</text>`;
+    if (p.gradType === 'linear') {   // Start and End swing round the centre, like a seesaw
+      const cx = (g.ax + g.bx) / 2, cy = (g.ay + g.by) / 2, d = 6 * k;
+      o += `<rect class="gh" data-h="c" x="${cx - d}" y="${cy - d}" width="${2 * d}" height="${2 * d}" transform="rotate(45 ${cx} ${cy})"/>`;
+      o += `<circle class="gh" data-h="a" cx="${g.ax}" cy="${g.ay}" r="${7 * k}"/><circle class="gh" data-h="b" cx="${g.bx}" cy="${g.by}" r="${7 * k}"/>`;
+      o += lab(g.ax, g.ay, 'START') + lab(g.bx, g.by, 'END');
+    } else {
+      o += `<circle class="gh" data-h="a" cx="${g.ax}" cy="${g.ay}" r="${8 * k}"/><circle class="gh" data-h="b" cx="${g.bx}" cy="${g.by}" r="${6.5 * k}"/>`;
+      o += lab(g.ax, g.ay, 'CENTRE') + lab(g.bx, g.by, p.gradType === 'radial' ? 'EDGE' : 'START');
+    }
+    gov.innerHTML = o;
+  }
+  const gpos = (e) => { const b = gov.getBoundingClientRect(); return [(e.clientX - b.left) / b.width, (e.clientY - b.top) / b.height]; };
+  gov.addEventListener('pointerdown', (e) => {
+    const h = e.target.closest('[data-h],[data-s]'); if (!h) return;
+    e.stopPropagation(); e.preventDefault(); gov.setPointerCapture(e.pointerId);
+    const [u0, v0] = gpos(e);
+    gdrag = h.dataset.h ? { h: h.dataset.h, u0, v0, A: [p.gradAX, p.gradAY], B: [p.gradBX, p.gradBY] } : { s: +h.dataset.s };
+    if (gdrag.s !== undefined) { ui.gstop = gdrag.s; syncGrad(); }
+  });
+  gov.addEventListener('pointermove', (e) => {
+    if (!gdrag) return; e.stopPropagation();
+    const [u, v] = gpos(e), cl = (q) => Math.min(1.5, Math.max(-0.5, q));
+    if (gdrag.h) {
+      // in screen terms, so a turn looks like a turn whatever the artboard's shape
+      const W = single.width, H = single.height, A = gdrag.A, B = gdrag.B, du = u - gdrag.u0, dv = v - gdrag.v0;
+      const lin = p.gradType === 'linear', C = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2];
+      if (gdrag.h === 'c' || (gdrag.h === 'a' && !lin)) {   // the centre: the whole gradient moves
+        p.gradAX = cl(A[0] + du); p.gradAY = cl(A[1] + dv); p.gradBX = cl(B[0] + du); p.gradBY = cl(B[1] + dv);
+      } else if (!lin) { p.gradBX = cl(u); p.gradBY = cl(v); }   // radial edge / angular start: turn and size
+      else if (e.altKey) {                                        // Option/Alt: move just this end
+        if (gdrag.h === 'a') { p.gradAX = cl(u); p.gradAY = cl(v); } else { p.gradBX = cl(u); p.gradBY = cl(v); }
+      } else {                                                    // a seesaw round the centre: the other end swings the opposite way
+        const mx = 2 * C[0] - u, my = 2 * C[1] - v;
+        if (gdrag.h === 'a') { p.gradAX = cl(u); p.gradAY = cl(v); p.gradBX = cl(mx); p.gradBY = cl(my); }
+        else { p.gradBX = cl(u); p.gradBY = cl(v); p.gradAX = cl(mx); p.gradAY = cl(my); }
+      }
+    }
+    else {   // a colour stop: slide it along the gradient
+      const W = single.width, H = single.height, g = Comput.gradGeom(p, W, H), X = u * W, Y = v * H;
+      const dx = g.bx - g.ax, dy = g.by - g.ay, L = Math.hypot(dx, dy) || 1;
+      const t = p.gradType === 'radial' ? Math.min(1, Math.max(0, ((X - g.ax) * dx + (Y - g.ay) * dy) / (L * L))) : Comput.gradT(p, g, X, Y);
+      p.gradStops = p.gradStops.map((s, i) => (i === gdrag.s ? [Math.round(t * 1000) / 1000, s[1]] : s));
+    }
+    if (!graf) graf = requestAnimationFrame(() => { graf = 0; changed('gradAX', true); });
+  });
+  const gend = () => { if (gdrag) { gdrag = null; changed('gradAX'); drawGrad(); } };
+  gov.addEventListener('pointerup', gend); gov.addEventListener('pointercancel', gend);
+
+  // the bar: drag a stop along it, click to add one
+  const gbar = $('gbar');
+  function syncGrad() {
+    const on = Comput.gradOn(p), st = p.gradStops || [], gbar = $('gbar');
+    $('gradBox').hidden = !on || p.source === 'logo';
+    if (ui.gstop == null || ui.gstop >= st.length) ui.gstop = 0;
+    const sorted = Comput.gradStopsOf(p);
+    gbar.style.background = `linear-gradient(90deg, ${sorted.map(([o, c]) => `${c} ${Math.round(o * 1000) / 10}%`).join(', ')})`;
+    gbar.innerHTML = st.map(([o, c], i) => `<button class="gk" data-s="${i}" aria-pressed="${i === ui.gstop}" aria-label="Colour stop ${i + 1}" style="left:${o * 100}%;background:${c}"></button>`).join('');
+    const c = (st[ui.gstop] || [0, '#000000'])[1];
+    if (document.activeElement !== $('gstop')) $('gstop').value = c;
+    $('gstopPick').value = full(c); $('gstopDel').disabled = st.length <= 2;
+    $('halation').checked = !!p.halation; $('halRows').hidden = !p.halation;
+    $('gradEdit').checked = ui.gradEdit !== false;
+  }
+  let bdrag = null;
+  gbar.addEventListener('pointerdown', (e) => {
+    gradHandles(true);
+    const b = gbar.getBoundingClientRect(), t = Math.min(1, Math.max(0, (e.clientX - b.left) / b.width)), k = e.target.closest('.gk');
+    if (k) { ui.gstop = +k.dataset.s; bdrag = ui.gstop; gbar.setPointerCapture(e.pointerId); syncGrad(); drawGrad(); return; }
+    p.gradStops = [...p.gradStops, [Math.round(t * 1000) / 1000, Comput.gradColor(p, t)]]; ui.gstop = p.gradStops.length - 1; changed('gradStops');
+  });
+  gbar.addEventListener('pointermove', (e) => {
+    if (bdrag == null) return;
+    const b = gbar.getBoundingClientRect(), t = Math.min(1, Math.max(0, (e.clientX - b.left) / b.width));
+    p.gradStops = p.gradStops.map((s, i) => (i === bdrag ? [Math.round(t * 1000) / 1000, s[1]] : s));
+    if (!graf) graf = requestAnimationFrame(() => { graf = 0; changed('gradStops', true); });
+  });
+  const bend = () => { if (bdrag != null) { bdrag = null; changed('gradStops'); } };
+  gbar.addEventListener('pointerup', bend); gbar.addEventListener('pointercancel', bend);
+  const setStop = (c) => { p.gradStops = p.gradStops.map((s, i) => (i === ui.gstop ? [s[0], c] : s)); changed('gradStops'); };
+  $('gstop').addEventListener('change', () => { const v = $('gstop').value.trim(); if (HEX.test(v)) setStop(v); else syncGrad(); });
+  $('gstopPick').addEventListener('input', () => setStop($('gstopPick').value));
+  $('gstopDel').addEventListener('click', () => { if (p.gradStops.length <= 2) return; p.gradStops = p.gradStops.filter((_, i) => i !== ui.gstop); ui.gstop = 0; changed('gradStops'); });
+  $('halation').addEventListener('change', () => { p.halation = $('halation').checked; changed('halation'); });
+  $('gradEdit').addEventListener('change', () => gradHandles($('gradEdit').checked));
+  // a click on the artboard that isn't on a handle hides them (handles stop their own clicks), and so does Esc
+  $('board').addEventListener('pointerdown', () => { if (Comput.gradOn(eng()) && ui.gradEdit !== false) gradHandles(false); });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !Comput.gradOn(eng()) || ui.gradEdit === false || DRAW || editShape()) return;
+    if (e.target.closest && e.target.closest('input, textarea, select')) return;
+    gradHandles(false);
+  });
+
   function draw(r, vis) {
     const W = r.width, H = r.height;
     const cv = $('cv'), vs = viewScale(W, H), cw = W * vs, ch = H * vs;
@@ -1730,6 +1913,7 @@ textarea.ask:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px
     paintMarks(ctx, r, vis);
     $('view').classList.toggle('scene', p.source === 'scene' && ui.mode === 'single');
     if (!vis && !r.hx) drawGizmo();
+    if (!vis && !r.hx) drawGrad(); else $('gov').innerHTML = '';
     $('boardTag').textContent = `${W} × ${H} PX · VIEW ${Math.round(vs * 100)}%`;
   }
 
@@ -1835,7 +2019,7 @@ textarea.ask:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px
     let cv = document.createElement('canvas'); cv.width = W * ss; cv.height = H * ss;
     let ctx = cv.getContext('2d'); ctx.setTransform(ss, 0, 0, ss, 0, 0);
     if (E.background !== 'none') { ctx.fillStyle = E.background; ctx.fillRect(0, 0, W, H); }
-    paintMarks(ctx, r, null, { color: E.color });
+    paintMarks(ctx, r, null, { E });
     for (let w = W * ss, h = H * ss; w > W; ) {
       w /= 2; h /= 2;
       const nx = document.createElement('canvas'); nx.width = w; nx.height = h;
@@ -1852,7 +2036,7 @@ textarea.ask:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px
     if (typeof CompressionStream === 'undefined') {   // older browsers: one canvas, if it fits
       if (W * H > 16e6) throw new Error('too big for this browser');
       cv.height = H; if (E.background !== 'none') { ctx.fillStyle = E.background; ctx.fillRect(0, 0, W, H); }
-      paintMarks(ctx, r, null, { color: E.color });
+      paintMarks(ctx, r, null, { E });
       return await new Promise((res, rej) => cv.toBlob((b) => (b ? res(b) : rej(new Error('PNG failed'))), 'image/png'));
     }
     const cs = new CompressionStream('deflate'), wr = cs.writable.getWriter(), zipped = new Response(cs.readable).arrayBuffer();
@@ -1861,7 +2045,7 @@ textarea.ask:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, W, rows);
       if (E.background !== 'none') { ctx.fillStyle = E.background; ctx.fillRect(0, 0, W, rows); }
       ctx.setTransform(1, 0, 0, 1, 0, -y0);
-      paintMarks(ctx, r, null, { color: E.color, y0, y1: y0 + h });
+      paintMarks(ctx, r, null, { E, y0, y1: y0 + h });
       const px = ctx.getImageData(0, 0, W, h).data, line = W * 4 + 1, raw = new Uint8Array(h * line);   // filter byte 0 per row
       for (let y = 0; y < h; y++) raw.set(px.subarray(y * W * 4, (y + 1) * W * 4), y * line + 1);
       await wr.write(raw);
