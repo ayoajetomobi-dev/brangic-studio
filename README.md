@@ -28,3 +28,15 @@ Generator for the brand's 0/1 graphics: circles are 0s, pills are 1s. Output is 
 - `src/build.sh` puts the engine into the page and writes `docs/comput/index.html` (served by GitHub Pages) and `comput.html` (the Claude artifact version).
 
 After editing anything in `src/`, run `src/build.sh`, then commit and push. Pages republishes on its own.
+
+# ROUND Motion
+
+The ROUND orb reveal as a tool: a 1 and a 0 at the centre, the camera pulls back, the orb turns once and lands exactly on the logo.
+
+- **Preview:** edit timing and easing curves (with After Effects-style graphs), with key-moment markers on the timeline.
+- **Export:** transparent PNG sequences, MP4s and key frames (PNG and SVG), at 1080p, 4K, vertical or square.
+- **Hidden from search:** not indexed, but anyone with the link can open it.
+
+- Live: https://brangic.studio/roundmotion
+- `src/roundmotion/orb.js` is the motion model, built on `src/engine.js`. `player.html` is the page; `render.js` is a command-line renderer that adds ProRes 4444 with alpha (`--alpha`). Its README explains the model.
+- `src/build.sh` inlines the engine and `orb.js` into `docs/roundmotion/index.html`.

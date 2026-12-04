@@ -1,0 +1,373 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>ROUND Motion</title>
+<style>
+  :root { --bg: #111; --panel: #1a1a1a; --line: #2a2a2a; --text: #e8e8e8; --dim: #8a8a8a; --accent: #ff6a2a; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 13px/1.4 -apple-system, system-ui, sans-serif; display: grid; grid-template-columns: 1fr 300px; height: 100vh; }
+  main { display: grid; grid-template-rows: 1fr auto; min-width: 0; min-height: 0; }
+  .stage { display: grid; place-items: center; padding: 24px; min-height: 0; overflow: hidden; }
+  canvas { max-width: 100%; max-height: calc(100vh - 140px); background: #fff; }
+  .bar { display: flex; gap: 12px; align-items: center; padding: 14px 24px 18px; border-top: 1px solid var(--line); }
+  .track { position: relative; flex: 1; }
+  .track input { width: 100%; margin: 0; }
+  .keys { position: absolute; left: 8px; right: 8px; top: 100%; height: 12px; }
+  .keys button { position: absolute; top: 2px; width: 9px; height: 9px; padding: 0; transform: translateX(-50%) rotate(45deg); background: var(--dim); border: 0; border-radius: 1px; }
+  .keys button:hover, .keys button.on { background: var(--accent); }
+  .time { font-variant-numeric: tabular-nums; color: var(--dim); width: 64px; text-align: right; }
+  #status { color: var(--dim); font-variant-numeric: tabular-nums; min-width: 90px; }
+  aside { background: var(--panel); border-left: 1px solid var(--line); padding: 16px; overflow: auto; }
+  h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--dim); margin: 20px 0 8px; font-weight: 600; }
+  h2:first-child { margin-top: 0; }
+  label { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 6px 0; }
+  input[type=number], input[type=text], select { width: 120px; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 4px 6px; font: inherit; }
+  button { background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 6px 12px; font: inherit; cursor: pointer; }
+  button:hover { border-color: var(--dim); }
+  button:disabled { opacity: .4; cursor: default; }
+  .row { display: flex; gap: 8px; margin-top: 8px; }
+  .row button { flex: 1; }
+  .ease { margin: 10px 0 14px; }
+  .ease .head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+  .ease .head input { width: 150px; text-align: right; font-variant-numeric: tabular-nums; }
+  .ease svg { display: block; width: 100%; height: auto; background: var(--bg); border: 1px solid var(--line); border-radius: 4px; touch-action: none; }
+  .ease .h { fill: var(--text); stroke: var(--bg); stroke-width: 2; cursor: grab; }
+  .ease .h:hover, .ease .h.drag { fill: var(--accent); }
+  #cancel { display: none; }
+  body.busy #cancel { display: inline-block; }
+  body.busy #play { display: none; }
+  @media (max-width: 760px) { body { grid-template-columns: 1fr; height: auto; } aside { border-left: 0; border-top: 1px solid var(--line); } }
+</style>
+</head>
+<body>
+<main>
+  <div class="stage"><canvas id="cv" width="1920" height="1080"></canvas></div>
+  <div class="bar">
+    <button id="play">Play</button><button id="cancel">Cancel</button>
+    <div class="track"><input type="range" id="scrub" min="0" max="9.4" step="0.001" value="9.4"><div class="keys" id="keys"></div></div>
+    <span class="time" id="time">9.40 s</span>
+    <span id="status">Generating…</span>
+  </div>
+</main>
+<aside>
+  <h2>Look</h2>
+  <label>Turn<select id="turn"><option>globe</option><option>spin</option><option>light</option></select></label>
+  <label>Intro<select id="intro"><option>switch</option><option>snap</option><option>smooth</option></select></label>
+  <label>Ink<select id="ink"><option>black</option><option>white</option></select></label>
+  <h2>Timing (s)</h2>
+  <label>Duration<input type="number" step="0.1" data-k="total"></label>
+  <label>Pull-back start<input type="number" step="0.1" data-k="zoom" data-i="0"></label>
+  <label>Pull-back end<input type="number" step="0.1" data-k="zoom" data-i="1"></label>
+  <label>Slow start<input type="number" step="0.1" data-k="slow" data-i="0"></label>
+  <label>Slow end<input type="number" step="0.1" data-k="slow" data-i="1"></label>
+  <label>Turn start<input type="number" step="0.1" data-k="rot" data-i="0"></label>
+  <label>Turn end<input type="number" step="0.1" data-k="rot" data-i="1"></label>
+  <label>Landing start<input type="number" step="0.1" data-k="settle" data-i="0"></label>
+  <label>Landing end<input type="number" step="0.1" data-k="settle" data-i="1"></label>
+  <h2>Motion</h2>
+  <label>Turns<input type="number" step="1" data-k="turns"></label>
+  <label>Start zoom<input type="number" step="10" data-k="Z0"></label>
+  <label>Slow share<input type="number" step="0.05" data-k="slowShare"></label>
+  <label>Spread<input type="number" step="0.05" data-k="spread"></label>
+  <label>Lift min<input type="number" step="0.005" data-k="lift" data-i="0"></label>
+  <label>Lift max<input type="number" step="0.05" data-k="lift" data-i="1"></label>
+  <h2>Easing</h2>
+  <div id="eases"></div>
+  <div class="row"><button id="reset">Reset</button><button id="save">Save timing</button></div>
+  <h2>Export</h2>
+  <label>Size<select id="size">
+    <option value="1920x1080">1920 × 1080</option><option value="3840x2160">3840 × 2160</option>
+    <option value="1080x1920">1080 × 1920</option><option value="1080x1080">1080 × 1080</option></select></label>
+  <label>Frame rate<select id="fps"><option>24</option><option>25</option><option selected>30</option><option>50</option><option>60</option></select></label>
+  <label>Motion blur<input type="checkbox" id="blur" checked></label>
+  <div class="row"><button id="xpng">PNG sequence</button><button id="xmp4">MP4</button></div>
+  <div class="row"><button id="xkeys">Key frames</button><button id="xsvg">Frame SVG</button></div>
+</aside>
+<script src="engine.js"></script>
+<script src="orb.js"></script>
+<script>
+(async () => {
+  const $ = (id) => document.getElementById(id), cv = $('cv'), ctx = cv.getContext('2d');
+  const clone = (o) => JSON.parse(JSON.stringify(o));
+  const sizeOf = () => $('size').value.split('x').map(Number);
+  let [W, H] = sizeOf();
+  let T = clone(Orb.TIMELINE), E = clone(Orb.EASES), orb = null, t = T.total, playing = false, last = 0, dirty = true, exact = 0, busy = null;
+  const logos = new Map();
+  const getLogo = async (h) => {          // the flat logo for an orb half the frame's height (a few seconds, once per size)
+    const S = Orb.logoSize(0.5 * h);
+    if (!logos.has(S)) { $('status').textContent = 'Generating…'; await new Promise((r) => setTimeout(r, 30)); logos.set(S, await Orb.makeLogo(Comput, S)); $('status').textContent = ''; }
+    return logos.get(S);
+  };
+  const look = () => ({ turn: $('turn').value, intro: $('intro').value, timeline: T, eases: E });
+  const make = async (w, h) => Orb.create({ Comput, logo: await getLogo(h), width: w, height: h, ...clone(look()) });
+  const inkRGB = () => ($('ink').value === 'white' ? [255, 255, 255] : [0, 0, 0]);
+  const bgRGB = () => ($('ink').value === 'white' ? [0, 0, 0] : [255, 255, 255]);
+
+  // ---------- key moments ----------
+  function keyMoments() {
+    const s = $('intro').value, I = Orb.INTRO[s] || Orb.INTRO.snap, on = s === 'switch' ? 0.18 : s === 'snap' ? 0.2 : 0.75;
+    const list = [['start', 0], ['1', I.one + on], ['0', I.zero + on], ['pull-back', T.slow[0]], ['speed-up', T.zoom[0]],
+      ['turn', T.rot[0]], ['landed', T.settle[1]], ['logo', T.zoom[1]], ['turn-ends', T.rot[1]], ['end', T.total]];
+    return list.filter(([, v]) => v >= 0 && v <= T.total).sort((a, b) => a[1] - b[1]);
+  }
+  function drawKeys() {
+    const box = $('keys'); box.textContent = '';
+    for (const [name, v] of keyMoments()) {
+      const b = document.createElement('button'); b.title = `${name} · ${v.toFixed(2)} s`; b.dataset.t = v;
+      b.style.left = (100 * v / T.total) + '%'; b.onclick = () => { stop(); setT(v); };
+      box.appendChild(b);
+    }
+    markKeys();
+  }
+  const markKeys = () => { for (const b of $('keys').children) b.classList.toggle('on', Math.abs(+b.dataset.t - t) < 0.0005); };
+
+  // ---------- easing graphs ----------
+  const EASE_LABELS = { rot: 'Turn', zoom: 'Pull-back', slow: 'Slow', settle: 'Landing' };
+  const NS = 'http://www.w3.org/2000/svg', GX = 24, GW = 220, GY = 132, GH = 100;       // value 0 at y 132, 1 at y 32
+  const gx = (x) => GX + x * GW, gy = (y) => GY - y * GH;
+  const graphs = {};
+  for (const k of Object.keys(EASE_LABELS)) {
+    const wrap = document.createElement('div'); wrap.className = 'ease';
+    wrap.innerHTML = `<div class="head"><span>${EASE_LABELS[k]}</span><input type="text"></div>
+      <svg viewBox="0 0 268 164"><rect x="${GX}" y="${gy(1)}" width="${GW}" height="${GH}" fill="none" stroke="#2a2a2a"/>
+      <line x1="${gx(0)}" y1="${gy(0)}" x2="${gx(1)}" y2="${gy(1)}" stroke="#2a2a2a" stroke-dasharray="3 4"/>
+      <line class="l1" stroke="#8a8a8a"/><line class="l2" stroke="#8a8a8a"/>
+      <path class="c" fill="none" stroke="#e8e8e8" stroke-width="2"/>
+      <circle class="h h1" r="6"/><circle class="h h2" r="6"/></svg>`;
+    $('eases').appendChild(wrap);
+    const svg = wrap.querySelector('svg'), input = wrap.querySelector('input');
+    graphs[k] = { svg, input };
+    input.addEventListener('input', () => {
+      const v = input.value.split(',').map(Number); if (v.length !== 4 || v.some((n) => !isFinite(n))) return;
+      v[0] = Math.min(1, Math.max(0, v[0])); v[2] = Math.min(1, Math.max(0, v[2]));
+      E[k] = v; drawGraph(k, false); later();
+    });
+    for (const which of [1, 2]) {
+      const h = svg.querySelector('.h' + which);
+      h.addEventListener('pointerdown', (e) => {
+        h.setPointerCapture(e.pointerId); h.classList.add('drag');
+        const move = (ev) => {
+          const p = new DOMPoint(ev.clientX, ev.clientY).matrixTransform(svg.getScreenCTM().inverse());
+          const x = Math.min(1, Math.max(0, (p.x - GX) / GW)), y = Math.min(1.3, Math.max(-0.3, (GY - p.y) / GH));
+          const r = (v) => Math.round(v * 100) / 100;
+          if (which === 1) { E[k][0] = r(x); E[k][1] = r(y); } else { E[k][2] = r(x); E[k][3] = r(y); }
+          drawGraph(k); later();
+        };
+        const up = () => { h.classList.remove('drag'); h.removeEventListener('pointermove', move); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up); };
+        h.addEventListener('pointermove', move); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up);
+      });
+    }
+  }
+  function drawGraph(k, setText = true) {
+    const [x1, y1, x2, y2] = E[k], { svg, input } = graphs[k], q = (s) => svg.querySelector(s);
+    q('.c').setAttribute('d', `M${gx(0)} ${gy(0)}C${gx(x1)} ${gy(y1)} ${gx(x2)} ${gy(y2)} ${gx(1)} ${gy(1)}`);
+    const L = (el, a, b, c, d) => { el.setAttribute('x1', a); el.setAttribute('y1', b); el.setAttribute('x2', c); el.setAttribute('y2', d); };
+    L(q('.l1'), gx(0), gy(0), gx(x1), gy(y1)); L(q('.l2'), gx(1), gy(1), gx(x2), gy(y2));
+    q('.h1').setAttribute('cx', gx(x1)); q('.h1').setAttribute('cy', gy(y1));
+    q('.h2').setAttribute('cx', gx(x2)); q('.h2').setAttribute('cy', gy(y2));
+    if (setText) input.value = E[k].join(', ');
+  }
+
+  // ---------- controls ----------
+  const fill = () => {
+    for (const el of document.querySelectorAll('[data-k]')) { const v = T[el.dataset.k]; el.value = el.dataset.i != null ? v[+el.dataset.i] : v; }
+    for (const k of Object.keys(graphs)) drawGraph(k);
+  };
+  let rebuilding = 0;
+  const rebuild = async () => {
+    const id = ++rebuilding, o = await make(W, H);
+    if (id !== rebuilding) return;
+    orb = o; $('scrub').max = T.total; drawKeys(); setT(Math.min(t, T.total));
+  };
+  let rb = 0; const later = () => { clearTimeout(rb); rb = setTimeout(rebuild, 150); };
+
+  for (const el of document.querySelectorAll('[data-k]')) el.addEventListener('input', () => {
+    const v = +el.value; if (el.value === '' || !isFinite(v)) return;
+    if (el.dataset.i != null) T[el.dataset.k][+el.dataset.i] = v; else T[el.dataset.k] = v;
+    later();
+  });
+  for (const id of ['turn', 'intro']) $(id).addEventListener('change', rebuild);
+  $('ink').addEventListener('change', () => { cv.style.background = $('ink').value === 'white' ? '#000' : '#fff'; dirty = true; });
+  $('size').addEventListener('change', async () => { [W, H] = sizeOf(); cv.width = W; cv.height = H; await rebuild(); });
+  $('reset').onclick = () => { T = clone(Orb.TIMELINE); E = clone(Orb.EASES); fill(); rebuild(); };
+
+  const download = (name, blob) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
+  $('save').onclick = () => download('timing.json', new Blob([JSON.stringify({ timeline: T, eases: E }, null, 2)], { type: 'application/json' }));
+
+  const setT = (v) => { t = Math.max(0, Math.min(T.total, v)); $('scrub').value = t; $('time').textContent = t.toFixed(2) + ' s'; dirty = true; markKeys(); };
+  const stop = () => { if (playing) dirty = true; playing = false; $('play').textContent = 'Play'; };
+  $('scrub').addEventListener('input', () => { stop(); setT(+$('scrub').value); });
+  const toggle = () => { if (busy) return; playing = !playing; if (playing && t >= T.total) setT(0); last = performance.now(); $('play').textContent = playing ? 'Pause' : 'Play'; };
+  $('play').onclick = toggle;
+  const jump = (dir) => {
+    const ks = keyMoments().map(([, v]) => v);
+    const v = dir > 0 ? ks.find((k) => k > t + 1e-4) : [...ks].reverse().find((k) => k < t - 1e-4);
+    if (v != null) { stop(); setT(v); }
+  };
+  addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && busy) { busy.cancel = true; return; }
+    if (e.target.closest('input[type=text], input[type=number], select')) return;
+    if (e.code === 'Space') { e.preventDefault(); toggle(); }
+    else if (e.code === 'ArrowLeft') { stop(); setT(t - (e.shiftKey ? 1 : 1 / +$('fps').value)); }
+    else if (e.code === 'ArrowRight') { stop(); setT(t + (e.shiftKey ? 1 : 1 / +$('fps').value)); }
+    else if (e.code === 'Home') { stop(); setT(0); }
+    else if (e.code === 'End') { stop(); setT(T.total); }
+    else if (e.code === 'KeyJ') jump(-1);
+    else if (e.code === 'KeyK') jump(1);
+  });
+
+  // ---------- drawing ----------
+  // fast: round-capped strokes grouped by thickness (while playing or scrubbing)
+  function drawFast() {
+    const { dots, pills } = orb.marks(t), groups = new Map();
+    const add = (w, m) => { const k = Math.max(1, Math.round(w * 4)); let g = groups.get(k); if (!g) groups.set(k, g = []); g.push(m); };
+    for (const d of dots) add(2 * d[2], d);
+    for (const p of pills) add(2 * p[4], p);
+    const [br, bg, bb] = bgRGB(), [ir, ig, ib] = inkRGB();
+    ctx.fillStyle = `rgb(${br},${bg},${bb})`; ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = `rgb(${ir},${ig},${ib})`; ctx.lineCap = 'round';
+    for (const [k, list] of groups) {
+      ctx.lineWidth = k / 4; ctx.beginPath();
+      for (const m of list) { if (m.length === 5) { ctx.moveTo(m[0], m[1]); ctx.lineTo(m[0] + 0.01, m[1]); } else { ctx.moveTo(m[0], m[1]); ctx.lineTo(m[2], m[3]); } }
+      ctx.stroke();
+    }
+  }
+  // exact: the same pixels as the exports (and render.js)
+  function image(o, time, { blur, fps, alpha }) {
+    const list = blur ? o.shutter(time, fps) : [o.marks(time)];
+    const { acc, n } = Orb.coverage(list, o.width, o.height, 2), img = new ImageData(o.width, o.height), d = img.data;
+    const [ir, ig, ib] = inkRGB(), [br, bg, bb] = bgRGB();
+    for (let p = 0, q = 0; p < acc.length; p++, q += 4) {
+      const v = Math.min(1, acc[p] / n);
+      if (alpha) { d[q] = ir; d[q + 1] = ig; d[q + 2] = ib; d[q + 3] = Math.round(255 * v); }
+      else { d[q] = Math.round(br + (ir - br) * v); d[q + 1] = Math.round(bg + (ig - bg) * v); d[q + 2] = Math.round(bb + (ib - bb) * v); d[q + 3] = 255; }
+    }
+    return img;
+  }
+  const drawExact = () => ctx.putImageData(image(orb, t, { blur: false, alpha: false }), 0, 0);
+
+  // ---------- exports ----------
+  const scratch = document.createElement('canvas'), sctx = scratch.getContext('2d');
+  const png = (img) => { scratch.width = img.width; scratch.height = img.height; sctx.putImageData(img, 0, 0); return new Promise((r) => scratch.toBlob(r, 'image/png')); };
+  const baseName = () => `round-reveal-${$('intro').value}-${$('turn').value}-${$('ink').value}-${W}x${H}`;
+  const tick = () => new Promise((r) => setTimeout(r, 0));
+
+  // where files go: a folder the viewer picks (Chrome, Edge), else one .zip download
+  async function sink(folder) {
+    if (window.showDirectoryPicker) {
+      let root; try { root = await showDirectoryPicker({ mode: 'readwrite' }); } catch { return null; }
+      const dir = await root.getDirectoryHandle(folder, { create: true });
+      return { put: async (name, blob) => { const w = await (await dir.getFileHandle(name, { create: true })).createWritable(); await w.write(blob); await w.close(); }, done: async () => {} };
+    }
+    const files = [];
+    return { put: async (name, blob) => files.push([folder + '/' + name, new Uint8Array(await blob.arrayBuffer())]), done: async () => download(folder + '.zip', zip(files)) };
+  }
+  function zip(files) {                 // stored (no compression): PNGs are compressed already
+    const crcT = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; crcT[n] = c >>> 0; }
+    const crc = (d) => { let c = 0xffffffff; for (let i = 0; i < d.length; i++) c = crcT[(c ^ d[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+    const parts = [], central = [], enc = new TextEncoder(); let off = 0;
+    for (const [name, data] of files) {
+      const nm = enc.encode(name), c = crc(data), h = new DataView(new ArrayBuffer(30));
+      h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint32(14, c, true); h.setUint32(18, data.length, true); h.setUint32(22, data.length, true); h.setUint16(26, nm.length, true);
+      parts.push(h, nm, data);
+      const cd = new DataView(new ArrayBuffer(46));
+      cd.setUint32(0, 0x02014b50, true); cd.setUint16(4, 20, true); cd.setUint16(6, 20, true); cd.setUint32(16, c, true); cd.setUint32(20, data.length, true); cd.setUint32(24, data.length, true); cd.setUint16(28, nm.length, true); cd.setUint32(42, off, true);
+      central.push(cd, nm); off += 30 + nm.length + data.length;
+    }
+    const size = central.reduce((s, p) => s + p.byteLength, 0), end = new DataView(new ArrayBuffer(22));
+    end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true); end.setUint32(12, size, true); end.setUint32(16, off, true);
+    return new Blob([...parts, ...central, end], { type: 'application/zip' });
+  }
+
+  async function run(job) {             // runs one export with progress and Cancel / Esc
+    if (busy || !orb) return;
+    stop(); busy = { cancel: false }; document.body.classList.add('busy');
+    for (const b of document.querySelectorAll('aside button')) b.disabled = true;
+    try { await job(busy, (s) => { $('status').textContent = s; }); $('status').textContent = busy.cancel ? '' : 'Done'; }
+    catch (e) { console.error(e); $('status').textContent = 'Failed'; }
+    finally { busy = null; document.body.classList.remove('busy'); for (const b of document.querySelectorAll('aside button')) b.disabled = false; setTimeout(() => { if (!busy && $('status').textContent === 'Done') $('status').textContent = ''; }, 3000); }
+  }
+  $('cancel').onclick = () => { if (busy) busy.cancel = true; };
+
+  $('xpng').onclick = () => run(async (job, say) => {
+    const fps = +$('fps').value, blur = $('blur').checked, frames = Math.round(T.total * fps), name = `${baseName()}-${fps}fps`;
+    const out = await sink(name); if (!out) return;
+    const o = orb;
+    for (let i = 0; i < frames && !job.cancel; i++) {
+      say(`${i + 1} / ${frames}`);
+      await out.put(`round-${String(i + 1).padStart(4, '0')}.png`, await png(image(o, i / fps, { blur, fps, alpha: true })));
+      if (i % 4 === 0) { setT(i / fps); await tick(); }
+    }
+    if (!job.cancel) { say('Saving…'); await out.done(); }
+  });
+
+  $('xkeys').onclick = () => run(async (job, say) => {
+    const fps = +$('fps').value, blur = $('blur').checked, ks = keyMoments();
+    const out = await sink(`${baseName()}-key-frames`); if (!out) return;
+    const o = orb, [ir, ig, ib] = inkRGB(), ink = '#' + [ir, ig, ib].map((v) => v.toString(16).padStart(2, '0')).join('');
+    for (let i = 0; i < ks.length && !job.cancel; i++) {
+      const [name, v] = ks[i], base = `${String(i + 1).padStart(2, '0')}-${name}-${v.toFixed(2)}s`;
+      say(`${i + 1} / ${ks.length}`); setT(v); await tick();
+      await out.put(base + '.png', await png(image(o, v, { blur, fps, alpha: true })));
+      await out.put(base + '.svg', new Blob([Orb.svg(o.marks(v), { width: W, height: H, ink })], { type: 'image/svg+xml' }));
+    }
+    if (!job.cancel) await out.done();
+  });
+
+  $('xsvg').onclick = () => {
+    const [ir, ig, ib] = inkRGB(), ink = '#' + [ir, ig, ib].map((v) => v.toString(16).padStart(2, '0')).join('');
+    download(`${baseName()}-${t.toFixed(2)}s.svg`, new Blob([Orb.svg(orb.marks(t), { width: W, height: H, ink })], { type: 'image/svg+xml' }));
+  };
+
+  let muxerLib = null;
+  const loadMuxer = () => muxerLib || (muxerLib = new Promise((res, rej) => {
+    const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/mp4-muxer@5.2.1/build/mp4-muxer.min.js';
+    s.onload = () => res(window.Mp4Muxer); s.onerror = () => { muxerLib = null; rej(new Error('mp4-muxer did not load')); }; document.head.appendChild(s);
+  }));
+  $('xmp4').onclick = () => run(async (job, say) => {
+    if (!window.VideoEncoder) { say('MP4 needs Chrome or Edge'); return; }
+    const fps = +$('fps').value, blur = $('blur').checked, frames = Math.round(T.total * fps), o = orb;
+    const M = await loadMuxer();
+    const bitrate = Math.min(150e6, Math.round(W * H * fps * 0.35));
+    let config = null;
+    for (const codec of ['avc1.640034', 'avc1.640033', 'avc1.4d0034', 'avc1.42003e']) {
+      const c = { codec, width: W, height: H, bitrate, framerate: fps };
+      if ((await VideoEncoder.isConfigSupported(c)).supported) { config = c; break; }
+    }
+    if (!config) { say('MP4 not supported here'); return; }
+    const muxer = new M.Muxer({ target: new M.ArrayBufferTarget(), video: { codec: 'avc', width: W, height: H, frameRate: fps }, fastStart: 'in-memory' });
+    let err = null;
+    const enc = new VideoEncoder({ output: (chunk, meta) => muxer.addVideoChunk(chunk, meta), error: (e) => { err = e; } });
+    enc.configure(config);
+    scratch.width = W; scratch.height = H;
+    for (let i = 0; i < frames && !job.cancel && !err; i++) {
+      say(`${i + 1} / ${frames}`);
+      sctx.putImageData(image(o, i / fps, { blur, fps, alpha: false }), 0, 0);
+      const vf = new VideoFrame(scratch, { timestamp: Math.round(i * 1e6 / fps), duration: Math.round(1e6 / fps) });
+      enc.encode(vf, { keyFrame: i % (2 * fps) === 0 }); vf.close();
+      while (enc.encodeQueueSize > 4) await new Promise((r) => setTimeout(r, 5));
+      if (i % 4 === 0) { setT(i / fps); await tick(); }
+    }
+    if (err) throw err;
+    if (job.cancel) { enc.close(); return; }
+    say('Saving…'); await enc.flush(); muxer.finalize();
+    download(`${baseName()}-${fps}fps.mp4`, new Blob([muxer.target.buffer], { type: 'video/mp4' }));
+  });
+
+  // ---------- start ----------
+  fill(); await rebuild();
+  (function loop(now) {
+    if (playing) { setT(t + (now - last) / 1000); last = now; if (t >= T.total) stop(); }
+    if (orb && !busy) {
+      if (dirty) { drawFast(); dirty = false; exact = now + (playing ? 1e9 : 120); }
+      else if (!playing && exact && now >= exact) { drawExact(); exact = 0; }   // once still, the exact frame
+    }
+    requestAnimationFrame(loop);
+  })(performance.now());
+})();
+</script>
+</body>
+</html>
