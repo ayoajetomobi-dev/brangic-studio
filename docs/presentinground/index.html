@@ -123,7 +123,43 @@
   .hub .line .w.lit { opacity: 1; } .hub .line .w.soon { opacity: .6; }
   .hub .status { position: absolute; left: 925px; top: 50%; margin-top: 190px; font-size: 26px; font-weight: 500; letter-spacing: .02em; color: rgba(255,255,255,.4); }
 
-  /* ---------- 9. close ---------- */
+
+  /* ---------- 9. summary: everything at once. The lockup comes in alone, then the rest settles round it ---------- */
+  /* nine narrow columns so the photo tiles come out portrait; the lockup sits dead centre */
+  .g-sum { grid-template-columns: repeat(9, 1fr); grid-template-rows: repeat(4, 1fr); }
+  .g-sum .t       { background: #080C10; }
+  .g-sum .s-agent { grid-column: 1 / 3; grid-row: 1 / 3; }
+  .g-sum .s-type  { grid-column: 1 / 3; grid-row: 3; }
+  .g-sum .s-word  { grid-column: 1 / 3; grid-row: 4; background: var(--paper); }
+  .g-sum .s-rise  { grid-column: 3 / 7; grid-row: 1; }
+  .g-sum .s-grad  { grid-column: 5;     grid-row: 4; background: linear-gradient(120deg, #0088F5, #FA67A7 50%, #F5BD1A); }
+  .g-sum .s-bits  { grid-column: 7;     grid-row: 1; }
+  .g-sum .s-lock  { grid-column: 3 / 8; grid-row: 2 / 4; }
+  .g-sum .s-col   { grid-column: 3 / 5; grid-row: 4; }
+  .g-sum .s-mark  { grid-column: 6 / 8; grid-row: 4; }
+  .g-sum .s-hand  { grid-column: 8 / 10; grid-row: 1 / 3; }
+  .g-sum .s-app   { grid-column: 8 / 10; grid-row: 3 / 5; }
+  .g-sum .s-agent img { object-position: 50% 30%; }
+  .g-sum .s-lock .lock { --d: 196px; }
+  .g-sum .s-word img { width: 62%; }
+  .g-sum .s-col svg { width: 84%; height: auto; overflow: visible; }
+  .g-sum canvas.tile-cv { position: absolute; inset: 0; width: 100%; height: 100%; }
+  /* Marund, Round's typeface */
+  .g-sum .s-type { display: flex; justify-content: space-between; align-items: flex-end; padding: 30px 32px; }
+  .g-sum .s-type .aa { font-family: var(--brand); font-size: 128px; line-height: .78; letter-spacing: -.03em; }
+  .g-sum .s-type .nm { font-family: var(--brand); font-size: 22px; text-align: right; }
+  .g-sum .s-type .nm small { display: block; margin-top: 6px; font-family: var(--brand-text); font-size: 15px; color: var(--dim); }
+  /* computing's smallest parts: a 0 and a 1 */
+  .g-sum .s-bits .zo { display: flex; align-items: center; gap: 30px; }
+  .g-sum .s-bits .z { width: 40px; height: 40px; border-radius: 50%; background: #fff; }
+  .g-sum .s-bits .o { width: 26px; height: 78px; border-radius: 13px; background: #fff; }
+  .g-sum .s-mark img { width: 150px; height: 150px; }
+  /* the animation: tiles wait just out of place, a touch small, and drift in from the lockup outward */
+  .g-sum .t { opacity: 0; transform: translate3d(var(--dx, 0), var(--dy, 0), 0) scale(.985); transition: opacity .5s ease, transform .6s var(--ease); }
+  .slide.on .g-sum .t { opacity: 1; transform: none; transition: opacity 1.1s ease, transform 1.8s var(--ease); transition-delay: var(--wait, 0ms); }
+  .g-sum .s-lock { transform: scale(.97); }
+  .slide.on .g-sum .s-lock { transition: opacity 1.4s ease, transform 2.2s var(--ease); transition-delay: 200ms; }
+  /* ---------- 10. close ---------- */
   .close-wm { position: absolute; left: 50%; top: 250px; width: 560px; margin-left: -280px; }
 </style>
 </head>
@@ -220,13 +256,47 @@
     <div class="status in">Listening</div>
   </section>
 
-  <!-- 9. Close: the orb rising like the sun, the wordmark above -->
+  <!-- 9. Summary: the whole identity in one grid. The lockup arrives first; the rest settles into place round it -->
+  <section class="slide" data-live="summary">
+    <div class="grid g-sum">
+      <div class="t s-lock"><div class="lock"><img class="orb" src="assets/orb-white-1024.png" alt=""><img class="wm" src="assets/wordmark-white.svg" alt="ROUND"></div></div>
+      <div class="t s-agent"><img class="fill" src="media/bento/agent-photo.jpg" alt=""></div>
+      <div class="t s-type"><div class="aa">Aa</div><div class="nm">26A1 Marund<small>5020 Edge · 3220 Rounded</small></div></div>
+      <div class="t s-word"><img src="assets/wordmark-ink.svg" alt="ROUND"></div>
+      <div class="t s-rise"><canvas class="tile-cv" data-pattern="chevron"></canvas></div>
+      <div class="t s-grad"></div>
+      <div class="t s-bits"><div class="zo"><span class="z"></span><span class="o"></span></div></div>
+      <div class="t s-col">
+        <svg viewBox="0 0 634 203" aria-label="Brand colours">
+          <rect width="202.333" height="202.333" rx="101.167" fill="#080C10" stroke="rgba(255,255,255,.22)" stroke-width="1.2"/>
+          <rect x="213.979" width="202.333" height="202.333" rx="101.167" fill="#FAFBFD"/>
+          <rect x="427.958" y="22.293" width="91.5771" height="157.746" rx="45.7885" fill="#0088F5"/>
+          <rect x="531.181" y="22.4785" width="60.4328" height="157.377" rx="30.2164" fill="#FA67A7"/>
+          <rect x="603.259" y="22.293" width="30.7021" height="157.746" rx="15.3511" fill="#F5BD1A"/>
+        </svg>
+      </div>
+      <div class="t s-mark"><img src="assets/orb-white-1024.png" alt="Round logomark"></div>
+      <div class="t s-hand"><img class="fill" src="media/bento/device-hand.jpg" alt=""></div>
+      <div class="t s-app"><img class="fill" src="media/bento/app-icon.jpg" alt=""></div>
+    </div>
+  </section>
+
+  <!-- 10. Close: the orb rising like the sun, the wordmark above -->
   <section class="slide" data-live="globe">
     <canvas class="full in still"></canvas>
     <img class="close-wm in rise" src="assets/wordmark-white.svg" alt="ROUND">
   </section>
 
 </div>
+<script>
+// Safari never lets a page use fonts installed on the Mac, so local() alone fails there. When the deck runs from this
+// Mac (localhost), fonts/ links to the installed Marund files and they load from there. Nothing here is ever uploaded:
+// on brangic.studio this does nothing, and the font falls back as before.
+if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
+  for (const [family, file] of [['Round Head', '26A1MarundTrial-5020Edge.otf'], ['Round Text', '26A1MarundTrial-3220Rounded.otf']])
+    new FontFace(family, `url(fonts/${file}) format("opentype")`).load().then((f) => document.fonts.add(f)).catch(() => {});
+}
+</script>
 <script src="globe.js"></script>
 <script src="voiceorb.js"></script>
 <script src="pattern-engine.js"></script>
@@ -239,7 +309,7 @@ slides.forEach((s) => s.querySelectorAll('.in').forEach((el, i) => el.style.setP
 function fit() {
   const k = Math.min(innerWidth / 1920, innerHeight / 1080);
   stage.style.transform = `translate(-50%, -50%) scale(${k})`;
-  for (const c of document.querySelectorAll('.slide canvas')) { c.width = Math.round(1920 * k * devicePixelRatio); c.height = Math.round(1080 * k * devicePixelRatio); }
+  for (const c of document.querySelectorAll('.slide canvas:not(.tile-cv)')) { c.width = Math.round(1920 * k * devicePixelRatio); c.height = Math.round(1080 * k * devicePixelRatio); }
 }
 
 // ---------- live slides: started as they come in, stopped once they've gone ----------
@@ -333,6 +403,36 @@ const LIVE = {
     cvs.forEach((c) => { c.getContext('2d').clearRect(0, 0, c.width, c.height); c.style.opacity = 0; });
     show();
     return { stop() { stopped = true; cancelAnimationFrame(raf); clearTimeout(timer); clearTimeout(capT); } };
+  },
+  summary(el) {    // the lockup first; then each tile settles in from just out of place, nearest the lockup first
+    const P = RoundPatterns, k = Math.min(innerWidth / 1920, innerHeight / 1080), dpr = devicePixelRatio || 1;
+    const lock = el.querySelector('.s-lock'), L = lock.getBoundingClientRect(), lx = L.left + L.width / 2, ly = L.top + L.height / 2;
+    const tiles = [...el.querySelectorAll('.g-sum .t:not(.s-lock)')].map((t) => {
+      const r = t.getBoundingClientRect(), dx = r.left + r.width / 2 - lx, dy = r.top + r.height / 2 - ly, d = Math.hypot(dx, dy) || 1;
+      return { t, dx: dx / d, dy: dy / d, d };
+    }).sort((a, b) => a.d - b.d);
+    tiles.forEach(({ t, dx, dy }, i) => { t.style.setProperty('--dx', `${dx * 34}px`); t.style.setProperty('--dy', `${dy * 34}px`); t.style.setProperty('--wait', `${1100 + i * 110}ms`); });
+    // Rise, drawn once at this size in white
+    const VIEW = { chevron: { s: 0.5, x: 0.5, y: 0.4, dot: 1 } };
+    for (const cv of el.querySelectorAll('canvas.tile-cv')) {
+      const w = Math.round(cv.parentElement.offsetWidth * k * dpr), h = Math.round(cv.parentElement.offsetHeight * k * dpr);
+      if (cv.width === w && cv.height === h && cv.dataset.drawn) continue;
+      cv.width = w; cv.height = h; cv.dataset.drawn = 1;
+      const key = cv.dataset.pattern, v = VIEW[key], p = P.PATTERNS.find((q) => q.key === key), marks = P.marks(p, 7);
+      const ctx = cv.getContext('2d'), sc = v.s * k * dpr;
+      ctx.setTransform(sc, 0, 0, sc, w / 2 - v.x * P.W * sc, h / 2 - v.y * P.H * sc);
+      const groups = new Map([[P.BRAND.white, marks]]);
+      ctx.lineCap = 'round';
+      for (const [c, ms] of groups) {
+        ctx.fillStyle = ctx.strokeStyle = c; ctx.beginPath();
+        for (const m of ms) if (!m.one) { const r = P.DOT * m.s * v.dot; ctx.moveTo(m.x + r, m.y); ctx.arc(m.x, m.y, r, 0, 6.2832); }
+        ctx.fill();
+        for (const z of [0.62, 1]) { ctx.lineWidth = P.PILL_W * z * v.dot; ctx.beginPath();
+          for (const m of ms) if (m.one && m.s === z) { const hh = P.PILL_HALF * m.s * v.dot, dx = Math.cos(m.a) * hh, dy = Math.sin(m.a) * hh; ctx.moveTo(m.x - dx, m.y - dy); ctx.lineTo(m.x + dx, m.y + dy); }
+          ctx.stroke(); }
+      }
+    }
+    return { stop() {} };
   },
   tool(el) {       // the Comput clip from the start; when it ends, pull back and bring in the line
     const v = el.querySelector('video');
