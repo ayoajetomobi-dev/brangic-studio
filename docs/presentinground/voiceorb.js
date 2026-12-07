@@ -1,14 +1,22 @@
 /* The hub's voice orb, live (a port of ../animation/story/voiceorb.js to the browser): a sphere of the
  * logo's marks, 0s (dots) and 1s (pills), denser at the poles, turning slowly and drifting. A live
  * loudness (0..1) makes the surface ripple and swell and the marks brighten; the bright caps bloom.
+ * At rest it is white. As it reacts, the marks that move take on the brand gradient (blue, pink, yellow,
+ * across the orb at 120deg like Sweep), blending in with the reaction and back to white as it settles.
  *
  *   const v = VoiceOrb(canvas, { x: 526, y: 540, size: 760, level: () => mic });   // in 1920x1080 stage units
  *   v.start() / v.stop()
  */
 (function () {
   function VoiceOrb(canvas, opt = {}) {
-    const o = Object.assign({ x: 526, y: 540, size: 760, count: 6000, loop: 8, level: () => 0, ink: '#fff' }, opt);
+    const o = Object.assign({ x: 526, y: 540, size: 760, count: 6000, loop: 8, level: () => 0, ink: '#fff', gradient: ['#0088F5', '#FA67A7', '#F5BD1A'] }, opt);
     const ctx = canvas.getContext('2d');
+    const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)), white = hex(o.ink.length === 4 ? '#ffffff' : o.ink);
+    const G = o.gradient.map(hex), TL = 32, AL = 12;
+    const ramp = (t) => { t = Math.max(0, Math.min(1, t)) * (G.length - 1); const i = Math.min(G.length - 2, Math.floor(t)), f = t - i; return G[i].map((v, k) => v + (G[i + 1][k] - v) * f); };
+    const PAL = Array.from({ length: TL }, (_, ti) => { const c = ramp(ti / (TL - 1));
+      return Array.from({ length: AL }, (_, ai) => { const a = ai / (AL - 1); return `rgb(${white.map((w, k) => Math.round(w + (c[k] - w) * a)).join(',')})`; }); });
+    const DX = Math.sin(120 * Math.PI / 180), DY = -Math.cos(120 * Math.PI / 180);   // CSS 120deg: right and down
     const glowC = document.createElement('canvas'), gctx = glowC.getContext('2d');
 
     // particles, as in voiceorb.js (same seed, same distribution)
@@ -41,11 +49,15 @@
       ctx.fillStyle = ctx.strokeStyle = o.ink; ctx.lineCap = 'round';
       for (const p of P) {
         const drift = 0.018 * noise(p.x * 1.6 + 1.3 * c1, p.y * 1.6 + 1.3 * s1, p.z * 1.6 + 7);
-        const ripple = e * 0.13 * noise(p.x * 3.2 + 2 * c3 + 11, p.y * 3.2 + 2 * s3, p.z * 3.2 - 4);
+        const rn = noise(p.x * 3.2 + 2 * c3 + 11, p.y * 3.2 + 2 * s3, p.z * 3.2 - 4), ripple = e * 0.13 * rn;
         const m = 1 + p.shell + drift + ripple;
         const x = (p.x * ct + p.z * st) * m, z = (-p.x * st + p.z * ct) * m, y = p.y * m;
         const y2 = y * cT - z * sT, z2 = y * sT + z * cT;
         const persp = CAM / (CAM - z2), sx = o.x + x * R * persp, sy = o.y - y2 * R * persp;
+        // colour: where it sits across the orb (and how it is moving) picks the hue; how hard it reacts picks how much
+        const along = 0.5 + 0.5 * ((sx - o.x) * DX + (sy - o.y) * DY) / (R * 1.05) + rn * 0.22;
+        const amount = Math.min(1, e * 2.2) * (0.6 + 0.8 * Math.abs(rn));
+        ctx.fillStyle = ctx.strokeStyle = amount < 0.04 ? o.ink : PAL[Math.round(Math.max(0, Math.min(1, along)) * (TL - 1))][Math.round(Math.min(1, amount) * (AL - 1))];
         const front = (z2 + 1) / 2, twinkle = 0.85 + 0.15 * Math.sin(2 * Math.PI * (p.ph + (3 * t) / L));
         ctx.globalAlpha = Math.min(1, p.light * (0.55 + 0.45 * front) * twinkle * (1.15 + 0.45 * e));
         const g = 2.2 * p.size * U * persp * (1 + 0.2 * e);

@@ -9,7 +9,14 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300..700&display=swap" rel="stylesheet">
 <style>
-  :root { --bg: #000; --ink: #fff; --dim: rgba(255,255,255,.42); --tile: #0E0E0E; --paper: #FAFBFD; --night: #11100A;
+  /* Round's own words (its interface) are set in 26A1 Marund: headings and the transcript in 5020 Edge, small text in the lighter 3220 Rounded; the presentation's words stay in Space Grotesk.
+     Marund is a trial font: it is used from the copy installed on this Mac, never served, so elsewhere it falls back. */
+  /* both cuts share one family name, so each gets its own, taken from the installed copy (no files served) */
+  @font-face { font-family: "Round Head"; src: local("26A1MarundTrial-5020Edge"), local("26A1 Marund Trial 5020 Edge"); }
+  @font-face { font-family: "Round Text"; src: local("26A1MarundTrial-3220Rounded"), local("26A1 Marund Trial 3220 Rounded"); }
+  :root { --brand: "Round Head", "Space Grotesk", system-ui, sans-serif;
+          --brand-text: "Round Text", "Space Grotesk", system-ui, sans-serif;
+          --bg: #000; --ink: #fff; --dim: rgba(255,255,255,.42); --tile: #0E0E0E; --paper: #FAFBFD; --night: #11100A;
           --ease: cubic-bezier(.16, 1, .3, 1); --r: 28px; --gap: 16px; }
   html, body { margin: 0; height: 100%; background: var(--bg); overflow: hidden; color: var(--ink);
                font-family: "Space Grotesk", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
@@ -105,19 +112,10 @@
   .tool-copy h2 { margin: 0; font-size: 64px; line-height: 1.02; font-weight: 400; letter-spacing: -.035em; }
   .tool-copy p.sub { margin: 32px 0 0; font-size: 26px; line-height: 1.42; letter-spacing: -.01em; color: rgba(255,255,255,.72); }
 
-  /* ---------- 7. website hero ---------- */
-  .site { position: absolute; inset: 0; }
-  .site nav { position: absolute; top: 56px; left: 96px; right: 96px; display: flex; align-items: center; justify-content: space-between; font-size: 20px; }
-  .site nav img { height: 26px; }
-  .site nav .links { display: flex; gap: 44px; color: rgba(255,255,255,.7); }
-  .site nav .btn, .site .cta { border: 1px solid rgba(255,255,255,.35); border-radius: 999px; padding: 12px 26px; }
-  .site .copy { position: absolute; left: 96px; bottom: 140px; width: 820px; }
-  .site h2 { margin: 0; font-size: 112px; line-height: .98; font-weight: 400; letter-spacing: -.045em; }
-  .site .copy p { margin: 32px 0 44px; font-size: 28px; line-height: 1.4; color: rgba(255,255,255,.65); max-width: 560px; }
-  .site .cta { display: inline-block; font-size: 22px; background: #fff; color: #000; border-color: #fff; padding: 18px 36px; }
-  .site .big { position: absolute; right: -120px; top: 140px; width: 960px; height: 960px; }
 
-  /* 9. voice: the orb listens (layout from ../animation/story/hub/hub.html), what's said on the right */
+  /* 8. voice: the orb listens (layout from ../animation/story/hub/hub.html), what's said on the right */
+  .hub .line { font-family: var(--brand); }                      /* the transcript: the heading face */
+  .hub .top, .hub .status { font-family: var(--brand-text); }   /* small text: the lighter face */
   .hub .top { position: absolute; top: 64px; left: 96px; right: 96px; display: flex; justify-content: space-between; font-size: 28px; font-weight: 500; letter-spacing: .01em; }
   .hub .top .l { opacity: .7; } .hub .top .r { opacity: .4; }
   .hub .line { position: absolute; left: 923px; top: 50%; transform: translateY(-58%); width: 880px; font-size: 92px; line-height: 1.08; font-weight: 400; letter-spacing: -.03em; }
@@ -125,7 +123,7 @@
   .hub .line .w.lit { opacity: 1; } .hub .line .w.soon { opacity: .6; }
   .hub .status { position: absolute; left: 925px; top: 50%; margin-top: 190px; font-size: 26px; font-weight: 500; letter-spacing: .02em; color: rgba(255,255,255,.4); }
 
-  /* ---------- 10. close ---------- */
+  /* ---------- 9. close ---------- */
   .close-wm { position: absolute; left: 50%; top: 250px; width: 560px; margin-left: -280px; }
 </style>
 </head>
@@ -202,20 +200,7 @@
     </div>
   </section>
 
-  <!-- 7. Round, designed: a website hero -->
-  <section class="slide">
-    <div class="site">
-      <nav class="in still"><img src="assets/wordmark-white.svg" alt="ROUND"><div class="links"><span>Roam</span><span>Approach</span><span>About</span></div><span class="btn">Get in touch</span></nav>
-      <img class="big in still" src="assets/orb-white-1024.png" alt="">
-      <div class="copy">
-        <h2 class="in">More within reach.</h2>
-        <p class="in">Round Computing turns advanced technology into tools that help people and businesses do more with what they have, and make what was once beyond their reach.</p>
-        <span class="cta in">Discover Round</span>
-      </div>
-    </div>
-  </section>
-
-  <!-- 8. Mock-ups and designs: the brand in use -->
+  <!-- 7. Mock-ups and designs: the brand in use -->
   <section class="slide">
     <div class="grid g-mock">
       <div class="t in rise"><img class="fill" src="media/mockups/connectivity.jpg" alt=""></div>
@@ -227,7 +212,7 @@
     </div>
   </section>
 
-  <!-- 9. Voice: Round listening. Speak and the orb answers; your words appear on the right (Chrome, mic allowed) -->
+  <!-- 8. Voice: Round listening. Speak and the orb answers; your words appear on the right (Chrome, mic allowed) -->
   <section class="slide hub" data-live="voice">
     <canvas class="full in still"></canvas>
     <div class="top in still"><span class="l clock">18:42</span><span class="r">Round Node</span></div>
@@ -235,7 +220,7 @@
     <div class="status in">Listening</div>
   </section>
 
-  <!-- 10. Close: the orb rising like the sun, the wordmark above -->
+  <!-- 9. Close: the orb rising like the sun, the wordmark above -->
   <section class="slide" data-live="globe">
     <canvas class="full in still"></canvas>
     <img class="close-wm in rise" src="assets/wordmark-white.svg" alt="ROUND">
