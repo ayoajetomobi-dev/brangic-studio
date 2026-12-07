@@ -81,7 +81,18 @@
   .g-mock { inset: 40px auto; left: 50%; width: calc(3 * 422px + 2 * var(--gap)); margin-left: calc(-1.5 * 422px - var(--gap));
             grid-template-columns: repeat(3, 422px); grid-template-rows: repeat(2, 492px); }
 
-  /* ---------- 5. Comput: the clip plays full frame, then the deck pulls back once more and the line comes in ---------- */
+  /* ---------- 5. patterns: the six, one after another, each drawing itself in from its crisp edge ---------- */
+  .pats { position: absolute; inset: 0; }
+  .pats canvas { position: absolute; inset: 0; width: 100%; height: 100%; transition: opacity 1.4s ease; }
+  .pat-cap { position: absolute; left: 120px; bottom: 96px; width: 820px; }
+  .pat-txt { transition: opacity .6s ease; }
+  .pat-txt.hide { opacity: 0; }
+  .pats::after { content: ''; position: absolute; inset: 0; z-index: 3; pointer-events: none;
+                 background: radial-gradient(ellipse 1100px 420px at 0% 100%, rgba(0,0,0,.82), rgba(0,0,0,0) 70%); }
+  .pat-name { margin: 0; font-size: 40px; font-weight: 400; letter-spacing: -.02em; }
+  .pat-desc { margin: 12px 0 0; font-size: 24px; line-height: 1.4; color: rgba(255,255,255,.62); max-width: 640px; }
+
+  /* ---------- 6. Comput: the clip plays full frame, then the deck pulls back once more and the line comes in ---------- */
   .tool-frame { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; overflow: hidden; transform-origin: 100% 50%;
                 transition: transform 1.8s var(--ease), border-radius 1.8s var(--ease), box-shadow 1.8s var(--ease); }
   .tool-frame video { width: 100%; height: 100%; }
@@ -94,7 +105,7 @@
   .tool-copy h2 { margin: 0; font-size: 64px; line-height: 1.02; font-weight: 400; letter-spacing: -.035em; }
   .tool-copy p.sub { margin: 32px 0 0; font-size: 26px; line-height: 1.42; letter-spacing: -.01em; color: rgba(255,255,255,.72); }
 
-  /* ---------- 6. website hero ---------- */
+  /* ---------- 7. website hero ---------- */
   .site { position: absolute; inset: 0; }
   .site nav { position: absolute; top: 56px; left: 96px; right: 96px; display: flex; align-items: center; justify-content: space-between; font-size: 20px; }
   .site nav img { height: 26px; }
@@ -106,7 +117,7 @@
   .site .cta { display: inline-block; font-size: 22px; background: #fff; color: #000; border-color: #fff; padding: 18px 36px; }
   .site .big { position: absolute; right: -120px; top: 140px; width: 960px; height: 960px; }
 
-  /* 8. voice: the orb listens (layout from ../animation/story/hub/hub.html), what's said on the right */
+  /* 9. voice: the orb listens (layout from ../animation/story/hub/hub.html), what's said on the right */
   .hub .top { position: absolute; top: 64px; left: 96px; right: 96px; display: flex; justify-content: space-between; font-size: 28px; font-weight: 500; letter-spacing: .01em; }
   .hub .top .l { opacity: .7; } .hub .top .r { opacity: .4; }
   .hub .line { position: absolute; left: 923px; top: 50%; transform: translateY(-58%); width: 880px; font-size: 92px; line-height: 1.08; font-weight: 400; letter-spacing: -.03em; }
@@ -114,7 +125,7 @@
   .hub .line .w.lit { opacity: 1; } .hub .line .w.soon { opacity: .6; }
   .hub .status { position: absolute; left: 925px; top: 50%; margin-top: 190px; font-size: 26px; font-weight: 500; letter-spacing: .02em; color: rgba(255,255,255,.4); }
 
-  /* ---------- 9. close ---------- */
+  /* ---------- 10. close ---------- */
   .close-wm { position: absolute; left: 50%; top: 250px; width: 560px; margin-left: -280px; }
 </style>
 </head>
@@ -174,7 +185,15 @@
     </div>
   </section>
 
-  <!-- 5. Comput: it opens on the orb alone; the tool is the surprise -->
+  <!-- 5. Patterns: the six, in the brand gradient on black, drawn live -->
+  <section class="slide" data-live="patterns">
+    <div class="pats in still"><canvas></canvas><canvas></canvas></div>
+    <div class="corner l in still">Patterns</div>
+    <div class="corner r in still pat-count">01 / 06</div>
+    <div class="pat-cap in"><div class="pat-txt"><p class="pat-name"></p><p class="pat-desc"></p></div></div>
+  </section>
+
+  <!-- 6. Comput: it opens on the orb alone; the tool is the surprise -->
   <section class="slide tool" data-live="tool">
     <div class="tool-frame"><video class="in still" data-src="media/comput.mp4" muted playsinline preload="auto"></video></div>
     <div class="tool-copy">
@@ -183,7 +202,7 @@
     </div>
   </section>
 
-  <!-- 6. Round, designed: a website hero -->
+  <!-- 7. Round, designed: a website hero -->
   <section class="slide">
     <div class="site">
       <nav class="in still"><img src="assets/wordmark-white.svg" alt="ROUND"><div class="links"><span>Roam</span><span>Approach</span><span>About</span></div><span class="btn">Get in touch</span></nav>
@@ -196,7 +215,7 @@
     </div>
   </section>
 
-  <!-- 7. Mock-ups and designs: the brand in use -->
+  <!-- 8. Mock-ups and designs: the brand in use -->
   <section class="slide">
     <div class="grid g-mock">
       <div class="t in rise"><img class="fill" src="media/mockups/connectivity.jpg" alt=""></div>
@@ -208,7 +227,7 @@
     </div>
   </section>
 
-  <!-- 8. Voice: Round listening. Speak and the orb answers; your words appear on the right (Chrome, mic allowed) -->
+  <!-- 9. Voice: Round listening. Speak and the orb answers; your words appear on the right (Chrome, mic allowed) -->
   <section class="slide hub" data-live="voice">
     <canvas class="full in still"></canvas>
     <div class="top in still"><span class="l clock">18:42</span><span class="r">Round Node</span></div>
@@ -216,7 +235,7 @@
     <div class="status in">Listening</div>
   </section>
 
-  <!-- 9. Close: the orb rising like the sun, the wordmark above -->
+  <!-- 10. Close: the orb rising like the sun, the wordmark above -->
   <section class="slide" data-live="globe">
     <canvas class="full in still"></canvas>
     <img class="close-wm in rise" src="assets/wordmark-white.svg" alt="ROUND">
@@ -225,6 +244,7 @@
 </div>
 <script src="globe.js"></script>
 <script src="voiceorb.js"></script>
+<script src="pattern-engine.js"></script>
 <script>
 const stage = document.getElementById('stage'), slides = [...document.querySelectorAll('.slide')];
 let at = -1, live = null;
@@ -283,6 +303,51 @@ const LIVE = {
       try { rec.start(); } catch {}
     }
     return { stop() { stopped = true; orb.stop(); clearInterval(clockT); try { rec && rec.stop(); } catch {} stream?.getTracks().forEach((t) => t.stop()); ctx?.close(); } };
+  },
+  patterns(el) {   // the six in turn: each draws itself in, densest marks first, while the last one fades away
+    const P = RoundPatterns, cvs = [...el.querySelectorAll('.pats canvas')], cap = el.querySelector('.pat-txt');
+    const nameEl = el.querySelector('.pat-name'), descEl = el.querySelector('.pat-desc'), count = el.querySelector('.pat-count');
+    const REVEAL = 2600, EACH = 6500, N = P.PATTERNS.length;
+    let n = 0, front = 1, raf = 0, timer = 0, capT = 0, stopped = false;
+    const prepare = (p) => {        // reveal order: the crisp edge first, out into the fade (Action: left to right)
+      const m = P.marks(p, 7);
+      for (const k of m) k.k = p.key === 'action' ? (k.x / P.W) * 0.78 + Math.random() * 0.22 : (1 - Math.min(1, k.p / 0.5)) * 0.8 + Math.random() * 0.2;
+      return m.sort((a, b) => a.k - b.k);
+    };
+    const draw = (cv, m, from, to) => {
+      const ctx = cv.getContext('2d'), sc = cv.width / P.W;
+      ctx.setTransform(sc, 0, 0, sc, 0, 0);
+      const g = ctx.createLinearGradient(0, 0, P.W, P.H);
+      g.addColorStop(0, P.BRAND.blue); g.addColorStop(0.55, P.BRAND.pink); g.addColorStop(1, P.BRAND.yellow);
+      ctx.fillStyle = g; ctx.beginPath();
+      for (let i = from; i < to; i++) { const k = m[i]; if (!k.one) { const r = P.DOT * k.s; ctx.moveTo(k.x + r, k.y); ctx.arc(k.x, k.y, r, 0, 6.2832); } }
+      ctx.fill();
+      ctx.strokeStyle = g; ctx.lineCap = 'round';
+      for (const z of [0.62, 1]) {
+        ctx.lineWidth = P.PILL_W * z; ctx.beginPath();
+        for (let i = from; i < to; i++) { const k = m[i]; if (k.one && k.s === z) { const h = P.PILL_HALF * k.s, dx = Math.cos(k.a) * h, dy = Math.sin(k.a) * h; ctx.moveTo(k.x - dx, k.y - dy); ctx.lineTo(k.x + dx, k.y + dy); } }
+        ctx.stroke();
+      }
+    };
+    const show = () => {
+      const idx = n % N, p = P.PATTERNS[idx], m = prepare(p), cv = cvs[1 - front], old = cvs[front];
+      front = 1 - front;
+      cv.getContext('2d').setTransform(1, 0, 0, 1, 0, 0); cv.getContext('2d').clearRect(0, 0, cv.width, cv.height);
+      cv.style.transition = 'none'; cv.style.opacity = 1; cv.style.zIndex = 2; old.style.zIndex = 1;
+      requestAnimationFrame(() => { old.style.transition = ''; old.style.opacity = 0; });
+      cap.classList.add('hide'); clearTimeout(capT);
+      capT = setTimeout(() => { nameEl.textContent = p.name; descEl.textContent = p.note; count.textContent = `${String(idx + 1).padStart(2, '0')} / ${String(N).padStart(2, '0')}`; cap.classList.remove('hide'); }, n ? 600 : 0);
+      let done = 0; const t0 = performance.now();
+      const step = (t) => { if (stopped) return;
+        const k = Math.min(1, (t - t0) / REVEAL), to = Math.round((1 - Math.pow(1 - k, 2)) * m.length);
+        if (to > done) { draw(cv, m, done, to); done = to; }
+        if (k < 1) raf = requestAnimationFrame(step); };
+      raf = requestAnimationFrame(step);
+      n++; timer = setTimeout(show, EACH);
+    };
+    cvs.forEach((c) => { c.getContext('2d').clearRect(0, 0, c.width, c.height); c.style.opacity = 0; });
+    show();
+    return { stop() { stopped = true; cancelAnimationFrame(raf); clearTimeout(timer); clearTimeout(capT); } };
   },
   tool(el) {       // the Comput clip from the start; when it ends, pull back and bring in the line
     const v = el.querySelector('video');
