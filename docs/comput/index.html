@@ -220,14 +220,12 @@ textarea.ask:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px
   .stage { order: -1 }
   .view { min-height: 78vw; max-height: 80vh }
   .controls { overflow: visible; padding-right: 0 }
-  .opt { display: none }
 }
 </style>
 
 <div class="app">
   <header>
     <div class="brand"><b>COMPUT</b></div>
-    <span class="lab mute opt">Sphere / 0 + 1 / SVG</span>
     <div class="hdr-read lab">
       <button class="iconbtn" id="theme" title="Switch light or dark interface" aria-label="Switch light or dark interface">
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor"><circle cx="8" cy="8" r="6.5"/><path d="M8 1.5a6.5 6.5 0 0 1 0 13z" fill="currentColor"/></svg>
@@ -2449,7 +2447,7 @@ if (typeof module !== 'undefined') module.exports = ComputPrompts;
     const r = await ENG.gen({ ...args, p: P, size: at, opt: { ...(args.opt || {}), draft: logo ? false : draft } });
     return at === size ? r : scaleResult(r, size);
   }
-  const fileKind = () => ({ sphere: 'orb', logo: 'logo', scene: 'scene' }[p.source] || 'illustration');
+  const fileKind = () => ({ sphere: 'orb', logo: 'logo' }[p.source] || 'illustration');   // exports are named for the brand: round-logo, round-orb, round-illustration
   const POS = new Set(Comput.POSITION_KEYS), TONE = new Set(Comput.TONE_KEYS), GRAD = new Set(Comput.GRAD_KEYS);
   const SIZES = [32, 64, 128, 256, 512, 1024, 2048, 4096];
   const KEY = 'comput.v5';
@@ -3934,7 +3932,7 @@ if (typeof module !== 'undefined') module.exports = ComputPrompts;
   $('export').addEventListener('click', async () => {
     busy(true, 'Preparing SVG');
     const [r] = await fullResults([p.size]); busy(false, 'Ready');
-    saveFile(`comput-${fileKind()}-${r.width}x${r.height}-seed${eng().seed}${ui.fmt === 'compact' && p.source !== 'logo' ? '-web' : ''}.svg`, Comput.svg(r, eng(), p.source === 'logo' ? 'compact' : ui.fmt));
+    saveFile(`round-${fileKind()}-${r.width}x${r.height}-seed${eng().seed}${ui.fmt === 'compact' && p.source !== 'logo' ? '-web' : ''}.svg`, Comput.svg(r, eng(), p.source === 'logo' ? 'compact' : ui.fmt));
   });
   // ---------- PNG, any size: drawn in strips of rows and streamed into the file, so a 10K logo
   // never needs one giant canvas (Safari caps a canvas at about 16 million pixels) ----------
@@ -3998,13 +3996,13 @@ if (typeof module !== 'undefined') module.exports = ComputPrompts;
       const [r] = await fullResults([p.size]), E = eng();
       const blob = await pngOf(r, E, (f) => busy(true, `Drawing PNG · ${Math.round(f * 100)}%`, f));
       busy(false, 'Ready');
-      await saveFile(`comput-${fileKind()}-${r.width}x${r.height}-seed${E.seed}.png`, blob, 'image/png');
+      await saveFile(`round-${fileKind()}-${r.width}x${r.height}-seed${E.seed}.png`, blob, 'image/png');
     } catch (e) { console.error(e); busy(false, 'Ready'); toast(String(e.message).includes('too big') ? 'This browser cannot make a PNG that big. Try Chrome, or the SVG.' : 'Could not make the PNG'); }
   });
   $('exportRsp').addEventListener('click', async () => {
     busy(true, 'Preparing SVG');
     const rs = await fullResults(ui.lods.slice().sort((a, b) => a - b)); busy(false, 'Ready');
-    saveFile(`comput-${fileKind()}-responsive-${rs.map((r) => r.size).join('-')}-seed${eng().seed}.svg`, Comput.responsiveSvg(rs, eng()));
+    saveFile(`round-${fileKind()}-responsive-${rs.map((r) => r.size).join('-')}-seed${eng().seed}.svg`, Comput.responsiveSvg(rs, eng()));
   });
 
   // ================= looks =================
@@ -4065,7 +4063,7 @@ if (typeof module !== 'undefined') module.exports = ComputPrompts;
   $('exportLib').addEventListener('click', () => {
     const lib = { comput: 'library', version: 1, looks: savedLooks(), scenes: savedList() };
     if (!lib.looks.length && !lib.scenes.length) return toast('Save a look or a scene first');
-    saveFile('comput-library.json', JSON.stringify(lib, null, 2), 'application/json');
+    saveFile('round-library.json', JSON.stringify(lib, null, 2), 'application/json');
   });
   $('importLib').addEventListener('click', () => $('libFile').click());
   $('libFile').addEventListener('change', async () => {
@@ -4320,7 +4318,7 @@ if (typeof module !== 'undefined') module.exports = ComputPrompts;
     MOT.raf = requestAnimationFrame(tick);
   }
   $('motGo').addEventListener('click', renderMotion);
-  const baseName = () => `comput-${p.source === 'sphere' ? 'sphere' : p.source === 'scene' ? 'scene' : 'illustration'}-${ui.mot.type}`;
+  const baseName = () => `round-${fileKind()}-${ui.mot.type}`;
   function frameSvg(i) {
     const fr = frameAt(i), r = fr.r;
     let res;
