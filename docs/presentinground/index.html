@@ -190,7 +190,7 @@
 
   <!-- 3. The logo animation (the motion designer's MP4 goes in media/logo-animation.mp4; until then, the lockup) -->
   <section class="slide" data-live="reveal">
-    <video class="reveal in still" data-src="media/logo-animation.mp4" muted playsinline preload="auto"></video>
+    <video class="reveal in still" data-src="media/logo-animation.mp4" data-small-src="media/logo-animation-720.mp4" muted playsinline preload="auto"></video>
     <div class="lockup"><div class="lock">
       <img class="orb in still" src="assets/orb-white-1024.png" alt="">
       <img class="wm in" src="assets/wordmark-white.svg" alt="ROUND">
@@ -229,7 +229,7 @@
 
   <!-- 6. Comput: it opens on the orb alone; the tool is the surprise -->
   <section class="slide tool" data-live="tool">
-    <div class="tool-frame"><video class="in still" data-src="media/comput.mp4" muted playsinline preload="auto"></video></div>
+    <div class="tool-frame"><video class="in still" data-src="media/comput.mp4" data-small-src="media/comput-720.mp4" poster="media/comput-poster.jpg" muted playsinline preload="auto"></video></div>
     <div class="tool-copy">
       <p class="eyebrow">Comput</p>
       <h2>Make anything Round.</h2>
@@ -437,21 +437,25 @@ const LIVE = {
   tool(el) {       // the Comput clip from the start; when it ends, pull back and bring in the line
     const v = el.querySelector('video');
     el.classList.remove('done'); v.onended = () => el.classList.add('done');
-    if (v.readyState >= 2) { v.currentTime = 0; v.play().catch(() => {}); }
-    else v.addEventListener('loadeddata', () => { if (slides[at] === el) v.play().catch(() => {}); }, { once: true });
+    v.currentTime = 0; v.play().catch(() => {});   // play() straight away: iPhone Safari doesn't load a video until asked to
     return { stop() { v.pause(); v.onended = null; el.classList.remove('done'); } };
   },
   reveal(el) {     // play the logo animation from the start; it holds on its last frame, the lockup
     const v = el.querySelector('video.reveal'), lock = el.querySelector('.lockup');
-    if (v && v.dataset.ok === '1') { lock.style.display = 'none'; v.currentTime = 0; v.play().catch(() => {}); }
+    if (v && v.isConnected) {   // the still lockup stays up until the video is actually playing (iPhone Safari loads it only on play)
+      if (v.readyState >= 2) lock.style.display = 'none';
+      else v.addEventListener('playing', () => { if (slides[at] === el) lock.style.display = 'none'; }, { once: true });
+      v.currentTime = 0; v.play().catch(() => {});
+    }
     return { stop() { v && v.pause(); } };
   },
 };
+// phones get the 720p cut of each clip: a quarter of the size, same look at that screen size
+function clip(v) { return Math.max(screen.width, screen.height) < 1100 && v.dataset.smallSrc || v.dataset.src; }
 // the logo animation, if it's there
 { const v = document.querySelector('video.reveal');
-  v.addEventListener('loadeddata', () => { v.dataset.ok = '1'; if (slides[at] && slides[at].contains(v)) LIVE.reveal(slides[at]); }, { once: true });
-  v.addEventListener('error', () => v.remove(), { once: true }); v.src = v.dataset.src; }
-{ const v = document.querySelector('.tool video'); v.src = v.dataset.src; }
+  v.addEventListener('error', () => v.remove(), { once: true }); v.src = clip(v); }
+{ const v = document.querySelector('.tool video'); v.src = clip(v); }
 
 function go(i, dir) {
   i = Math.max(0, Math.min(slides.length - 1, i));
