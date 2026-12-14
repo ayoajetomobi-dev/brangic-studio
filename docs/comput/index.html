@@ -1760,8 +1760,16 @@ const Comput = (() => {
     boxBlur(C, gw, gh, br); boxBlur(C, gw, gh, Math.max(1, br >> 1));
     const thr = 0.12 * marks / (gw * gh), M = new Uint8Array(gw * gh);
     for (let k = 0; k < M.length; k++) M[k] = C[k] > thr ? 1 : 0;
-    const E = edt(M, gw, gh); let mx = 0; for (let k = 0; k < E.length; k++) if (M[k] && E[k] > mx) mx = E[k];
-    for (let i = 0; i < n; i++) D[i] = mx ? Math.min(1, E[cell(i)] / mx) : 0;
+    let E, off = 0;
+    if (M.some((v) => !v)) {
+      E = edt(M, gw, gh);
+      // bridging the gaps also pushed the outline out past the outer marks: bring it back, so they sit at 0
+      const hist = new Uint32Array(1024); for (let i = 0; i < n; i++) if (shape[i] === 0 || shape[i] === 1) hist[Math.min(1023, (E[cell(i)] * 4) | 0)]++;
+      for (let k = 0, c = 0; k < 1024; k++) { c += hist[k]; if (c > 0.03 * marks) { off = k / 4; break; } }
+    } else E = Float32Array.from({ length: gw * gh }, (_, k) => Math.min(k % gw, gw - 1 - (k % gw), (k / gw) | 0, gh - 1 - ((k / gw) | 0)));   // fills the whole picture: the frame is its edge
+    let mx = 0; for (let k = 0; k < E.length; k++) if (M[k] && E[k] > mx) mx = E[k];
+    off = Math.min(off, 0.5 * mx);
+    for (let i = 0; i < n; i++) D[i] = mx > off ? Math.min(1, Math.max(0, E[cell(i)] - off) / (mx - off)) : 0;
     return D;
   }
   // smooth value noise, 0…1, for uneven edges (same numbers every time for one seed)
@@ -1776,7 +1784,11 @@ const Comput = (() => {
   // halation: 1 for the marks near the edges that take the gradient, 0 for the rest
   const _edge = new WeakMap();
   function edgeOf(res, p) {
-    const blend = Math.min(1, Math.max(0, (p.halationBlend ?? 85) / 100)), key = p.halationWidth + '|' + blend + '|' + p.seed;
+    const blend = Math.min(1, Math.max(0, (p.halationBlend ?? 85) / 100));
+    // black or white marks mix cleanly with the colour; a coloured mark muddies it (blue and yellow turn olive),
+    // so there the very edge takes more of the gradient. It still dissolves inward, mark by mark.
+    const ink = hexRgb(p.color), sat = Math.min(1, (Math.max(...ink) - Math.min(...ink)) / 160), peak = 0.6 + 0.36 * sat;
+    const key = [p.halationWidth, blend, p.seed, peak].join('|');
     let c = _edge.get(res); if (c && c.key === key) return c.edge;
     const W = res.width, H = res.height, D = depthOf(res), w = Math.max(0.01, p.halationWidth / 100), edge = new Uint8Array(res.n);
     // the colour seeps in through the particles rather than sitting on the edge as a band:
@@ -1788,7 +1800,7 @@ const Comput = (() => {
       const wobble = 0.65 * (N1(u * 3.2, v * 3.2) - 0.5) + 0.35 * (N2(u * 9, v * 9) - 0.5);   // about -0.5…0.5
       const wi = w * Math.max(0.15, 1 + 1.5 * blend * wobble), t = D[i] / wi;
       const crisp = t < 0.75 ? 1 : t < 1 ? 1 - ((t - 0.75) / 0.25) ** 2 * (3 - 2 * (t - 0.75) / 0.25) : 0;
-      const soft = 0.6 * Math.exp(-2 * t * t);
+      const soft = peak * Math.exp(-2 * t * t);
       const pe = crisp + (soft - crisp) * blend;
       const r = ((Math.imul(i + 1, 2654435761) ^ Math.imul(p.seed + 77, 40503)) >>> 0) / 4294967296;
       edge[i] = r < pe ? 1 : 0;
@@ -1802,15 +1814,16 @@ const Comput = (() => {
     const kind = gradKind(p); if (!kind) return null;
     const edge = p.halation ? edgeOf(res, p) : null;
     if (kind !== 'depth') return { g: gradGeom(p, res.width, res.height, res), edge };
+    const dens = p.halation ? null : res.dens;   // a glow starts from the outline, patterns included
     let c = _paint.get(res);
-    if (!c) {
-      const bins = new Uint8Array(res.n), D = res.dens ? null : depthOf(res);
+    if (!c || c.dens !== dens) {
+      const bins = new Uint8Array(res.n), D = dens ? null : depthOf(res);
       for (let i = 0; i < res.n; i++) {
         // a pattern carries its own density; any other shape goes by the distance in from its outline
-        const t = res.dens ? 1 - Math.min(1, res.dens[i]) + (((Math.imul(i + 1, 2654435761) >>> 0) / 4294967296) - 0.5) * 0.12 : Math.pow(1 - D[i], 1.8);
+        const t = dens ? 1 - Math.min(1, dens[i]) + (((Math.imul(i + 1, 2654435761) >>> 0) / 4294967296) - 0.5) * 0.12 : Math.pow(1 - D[i], 1.8);
         bins[i] = Math.min(DEPTH_STEPS - 1, Math.max(0, Math.floor(t * DEPTH_STEPS)));
       }
-      c = { bins, cols: Array.from({ length: DEPTH_STEPS }, (_, b) => gradColor({ gradType: 'depth' }, (b + 0.5) / DEPTH_STEPS)) };
+      c = { dens, bins, cols: Array.from({ length: DEPTH_STEPS }, (_, b) => gradColor({ gradType: 'depth' }, (b + 0.5) / DEPTH_STEPS)) };
       _paint.set(res, c);
     }
     return { ...c, edge };
@@ -2588,7 +2601,7 @@ void main(){
   // The look: the one from the globe in the presentation. Brand blue on paper, fine marks, lots of air.
   const ROUND_LOOK = { color: '#0088f5', background: '#ecedea', imgInvert: false, markPx: 2, ink: 0.6, imgContrast: 1.8, imgDetail: 0.8, imgEdge: 0.4, gradType: 'off' };
   const BASE = Comput.DEFAULTS;
-  const D = { ...BASE, ...ROUND_LOOK, size: 1024, logoSize: 1024, artSize: 1024, logoGrad: 'off', pattern: 'orb', patSeed: ComputPatterns.OFFICIAL_SEED };
+  const D = { ...BASE, ...ROUND_LOOK, size: 1024, logoSize: 1024, artSize: 1024, pattern: 'orb', patSeed: ComputPatterns.OFFICIAL_SEED };
   // every setting from the designer's script: the Logo tab always uses them, whatever else has been changed
   const ORIGINAL_KEYS = ['base', 'baseMarks', 'grainBase', 'growth', 'minGrain', 'maxMarks', 'lightX', 'lightY', 'shadowPacking', 'rimPacking',
     'centreMode', 'centre', 'centreReach', 'lineShare', 'lineLength', 'lineWeight', 'direction', 'radialFrom', 'foreshorten', 'organic', 'wiggle',
@@ -2600,7 +2613,7 @@ void main(){
     if (p.source !== 'logo') return p;
     const o = { ...p }; for (const k of ORIGINAL_KEYS) o[k] = BASE[k];
     // the designer's grain: every mark ~1.06 px, as in the shared logo at its own size (growth 0 keeps it there)
-    return Object.assign(o, { source: 'sphere', color: p.logoColor, background: p.logoBg, growth: 0, minGrain: 0.5, maxMarks: ORB_MAX_MARKS, gradType: p.logoGrad, halation: false });
+    return Object.assign(o, { source: 'sphere', color: p.logoColor, background: p.logoBg, growth: 0, minGrain: 0.5, maxMarks: ORB_MAX_MARKS, gradType: 'off', halation: false });
   }
   const CK = () => (p.source === 'logo' ? ['logoColor', 'logoBg'] : ['color', 'background']);
   // Everything is drawn at 1K, where the marks look right, and bigger sizes are that same picture scaled up, so
@@ -3661,31 +3674,30 @@ void main(){
 
   const HEX = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;
   const full = (h) => (h.length === 4 ? '#' + [...h.slice(1)].map((c) => c + c).join('') : h);
-  const solid = () => { if (p.source === 'logo') p.logoGrad = 'off'; };   // on the Logo tab a colour replaces the gradient
-  $('color').addEventListener('change', () => { const v = $('color').value.trim(); if (HEX.test(v)) { solid(); p[CK()[0]] = v; changed('color'); } else syncAll(); });
-  $('colorPick').addEventListener('input', () => { solid(); p[CK()[0]] = $('colorPick').value; changed('color'); });
+  $('color').addEventListener('change', () => { const v = $('color').value.trim(); if (HEX.test(v)) { p[CK()[0]] = v; changed('color'); } else syncAll(); });
+  $('colorPick').addEventListener('input', () => { p[CK()[0]] = $('colorPick').value; changed('color'); });
   let lastBg = p.background === 'none' ? D.background : p.background;
   $('bg').addEventListener('change', () => { const v = $('bg').value.trim(); if (HEX.test(v)) { p[CK()[1]] = lastBg = v; changed('background'); } else syncAll(); });
   $('bgPick').addEventListener('input', () => { p[CK()[1]] = lastBg = $('bgPick').value; changed('background'); });
   $('transparent').addEventListener('change', () => { p[CK()[1]] = $('transparent').checked ? 'none' : lastBg; changed('background'); });
-  const COLOURWAYS = [['Black', '#000000', 'none'], ['White', '#ffffff', 'none'], ['Black on white', '#000000', '#ffffff'], ['White on black', '#ffffff', '#000000'], ['Sweep', null, 'none', 'sweep']];
-  const isWay = ([, c, bg, g]) => (g ? p.logoGrad === g : p.logoGrad === 'off' && p.logoColor === c && p.logoBg === bg);
+  const COLOURWAYS = [['Black', '#000000', 'none'], ['White', '#ffffff', 'none'], ['Black on white', '#000000', '#ffffff'], ['White on black', '#ffffff', '#000000']];
+  const isWay = ([, c, bg]) => p.logoColor === c && p.logoBg === bg;
   const swatch = { sweep: `linear-gradient(120deg, ${Comput.BRAND_GRADS.sweep.stops.map((x) => x[1]).join(',')})`, bloom: 'radial-gradient(circle at 50% 62%, #f5bd1a, #fa67a7 35%, #0088f5 70%)',
     depth: 'radial-gradient(circle, #0088f5 25%, #fa67a7 55%, #f5bd1a 72%)', bands: 'linear-gradient(120deg, #0088f5 50%, #fa67a7 50% 83%, #f5bd1a 83%)' };
   const sw = (k) => `<i class="sw" style="background:${swatch[k]}"></i>`;
-  $('logoChips').innerHTML = COLOURWAYS.map(([n, , , g], i) => `<button class="chip" data-i="${i}">${g ? sw(g) : ''}${n}</button>`).join('');
+  $('logoChips').innerHTML = COLOURWAYS.map(([n], i) => `<button class="chip" data-i="${i}">${n}</button>`).join('');
   $('logoChips').addEventListener('click', (e) => {
-    const b = e.target.closest('button'); if (!b) return; const [, c, bg, g] = COLOURWAYS[+b.dataset.i];
-    p.logoGrad = g || 'off'; if (c) { p.logoColor = c; p.logoBg = bg; if (bg !== 'none') lastBg = bg; } changed('color');
+    const b = e.target.closest('button'); if (!b) return; const [, c, bg] = COLOURWAYS[+b.dataset.i];
+    p.logoColor = c; p.logoBg = bg; if (bg !== 'none') lastBg = bg; changed('color');
   });
   // the official gradients, or your own
   const isCustom = () => p.gradType === 'linear' || p.gradType === 'radial';
   $('gradChips').innerHTML = `<button class="chip" data-g="off">None</button>` + Object.entries(Comput.BRAND_GRADS).map(([k, g]) => `<button class="chip" data-g="${k}">${sw(k)}${g.label}</button>`).join('') + `<button class="chip" data-g="custom">Custom</button>`;
   $('gradChips').addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return; const g = b.dataset.g;
-    if (g === 'custom') { if (isCustom()) return; p.gradType = 'linear'; [p.gradAX, p.gradAY, p.gradBX, p.gradBY] = GRAD_HOME.linear; ui.gradEdit = true; }
+    if (g === 'custom') { if (isCustom()) return; p.gradType = 'linear'; [p.gradAX, p.gradAY, p.gradBX, p.gradBY] = GRAD_HOME.linear; ui.gradEdit = false; }
     else p.gradType = g;
-    changed('gradType');
+    changed('gradType'); if (g === 'custom') gradHandles(true);   // lets go of a selected shape, which would hide the handles
   });
   // the six patterns
   $('patChips').innerHTML = ComputPatterns.PATTERNS.map((q) => `<button class="pat" data-k="${q.key}"><canvas width="292" height="164"></canvas>${q.name}</button>`).join('');
@@ -3702,7 +3714,7 @@ void main(){
   $('clustering').addEventListener('change', () => { p.clustering = $('clustering').checked; changed('clustering'); });
   $('seed').addEventListener('change', () => { p.seed = Math.max(0, Math.round(+$('seed').value || 0)); changed('seed'); });
   $('shuffle').addEventListener('click', () => { p[p.source === 'pattern' ? 'patSeed' : 'seed'] = Math.floor(Math.random() * 9999); changed('seed'); });
-  $('reset').addEventListener('click', () => { p = { ...D, size: p.size, source: p.source, logoSize: p.logoSize, logoColor: p.logoColor, logoBg: p.logoBg, logoGrad: p.logoGrad, scene: clone(Comput.SCENES['zero-one'].scene) }; ui.sel = 0; changed('all'); toast('Settings reset'); });
+  $('reset').addEventListener('click', () => { p = { ...D, size: p.size, source: p.source, logoSize: p.logoSize, logoColor: p.logoColor, logoBg: p.logoBg, scene: clone(Comput.SCENES['zero-one'].scene) }; ui.sel = 0; changed('all'); toast('Settings reset'); });
   $('theme').addEventListener('click', () => {
     const r = document.documentElement, dark = r.dataset.theme ? r.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
     r.dataset.theme = dark ? 'light' : 'dark';

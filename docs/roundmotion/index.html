@@ -1392,8 +1392,16 @@ const Comput = (() => {
     boxBlur(C, gw, gh, br); boxBlur(C, gw, gh, Math.max(1, br >> 1));
     const thr = 0.12 * marks / (gw * gh), M = new Uint8Array(gw * gh);
     for (let k = 0; k < M.length; k++) M[k] = C[k] > thr ? 1 : 0;
-    const E = edt(M, gw, gh); let mx = 0; for (let k = 0; k < E.length; k++) if (M[k] && E[k] > mx) mx = E[k];
-    for (let i = 0; i < n; i++) D[i] = mx ? Math.min(1, E[cell(i)] / mx) : 0;
+    let E, off = 0;
+    if (M.some((v) => !v)) {
+      E = edt(M, gw, gh);
+      // bridging the gaps also pushed the outline out past the outer marks: bring it back, so they sit at 0
+      const hist = new Uint32Array(1024); for (let i = 0; i < n; i++) if (shape[i] === 0 || shape[i] === 1) hist[Math.min(1023, (E[cell(i)] * 4) | 0)]++;
+      for (let k = 0, c = 0; k < 1024; k++) { c += hist[k]; if (c > 0.03 * marks) { off = k / 4; break; } }
+    } else E = Float32Array.from({ length: gw * gh }, (_, k) => Math.min(k % gw, gw - 1 - (k % gw), (k / gw) | 0, gh - 1 - ((k / gw) | 0)));   // fills the whole picture: the frame is its edge
+    let mx = 0; for (let k = 0; k < E.length; k++) if (M[k] && E[k] > mx) mx = E[k];
+    off = Math.min(off, 0.5 * mx);
+    for (let i = 0; i < n; i++) D[i] = mx > off ? Math.min(1, Math.max(0, E[cell(i)] - off) / (mx - off)) : 0;
     return D;
   }
   // smooth value noise, 0…1, for uneven edges (same numbers every time for one seed)
@@ -1408,7 +1416,11 @@ const Comput = (() => {
   // halation: 1 for the marks near the edges that take the gradient, 0 for the rest
   const _edge = new WeakMap();
   function edgeOf(res, p) {
-    const blend = Math.min(1, Math.max(0, (p.halationBlend ?? 85) / 100)), key = p.halationWidth + '|' + blend + '|' + p.seed;
+    const blend = Math.min(1, Math.max(0, (p.halationBlend ?? 85) / 100));
+    // black or white marks mix cleanly with the colour; a coloured mark muddies it (blue and yellow turn olive),
+    // so there the very edge takes more of the gradient. It still dissolves inward, mark by mark.
+    const ink = hexRgb(p.color), sat = Math.min(1, (Math.max(...ink) - Math.min(...ink)) / 160), peak = 0.6 + 0.36 * sat;
+    const key = [p.halationWidth, blend, p.seed, peak].join('|');
     let c = _edge.get(res); if (c && c.key === key) return c.edge;
     const W = res.width, H = res.height, D = depthOf(res), w = Math.max(0.01, p.halationWidth / 100), edge = new Uint8Array(res.n);
     // the colour seeps in through the particles rather than sitting on the edge as a band:
@@ -1420,7 +1432,7 @@ const Comput = (() => {
       const wobble = 0.65 * (N1(u * 3.2, v * 3.2) - 0.5) + 0.35 * (N2(u * 9, v * 9) - 0.5);   // about -0.5…0.5
       const wi = w * Math.max(0.15, 1 + 1.5 * blend * wobble), t = D[i] / wi;
       const crisp = t < 0.75 ? 1 : t < 1 ? 1 - ((t - 0.75) / 0.25) ** 2 * (3 - 2 * (t - 0.75) / 0.25) : 0;
-      const soft = 0.6 * Math.exp(-2 * t * t);
+      const soft = peak * Math.exp(-2 * t * t);
       const pe = crisp + (soft - crisp) * blend;
       const r = ((Math.imul(i + 1, 2654435761) ^ Math.imul(p.seed + 77, 40503)) >>> 0) / 4294967296;
       edge[i] = r < pe ? 1 : 0;
@@ -1434,15 +1446,16 @@ const Comput = (() => {
     const kind = gradKind(p); if (!kind) return null;
     const edge = p.halation ? edgeOf(res, p) : null;
     if (kind !== 'depth') return { g: gradGeom(p, res.width, res.height, res), edge };
+    const dens = p.halation ? null : res.dens;   // a glow starts from the outline, patterns included
     let c = _paint.get(res);
-    if (!c) {
-      const bins = new Uint8Array(res.n), D = res.dens ? null : depthOf(res);
+    if (!c || c.dens !== dens) {
+      const bins = new Uint8Array(res.n), D = dens ? null : depthOf(res);
       for (let i = 0; i < res.n; i++) {
         // a pattern carries its own density; any other shape goes by the distance in from its outline
-        const t = res.dens ? 1 - Math.min(1, res.dens[i]) + (((Math.imul(i + 1, 2654435761) >>> 0) / 4294967296) - 0.5) * 0.12 : Math.pow(1 - D[i], 1.8);
+        const t = dens ? 1 - Math.min(1, dens[i]) + (((Math.imul(i + 1, 2654435761) >>> 0) / 4294967296) - 0.5) * 0.12 : Math.pow(1 - D[i], 1.8);
         bins[i] = Math.min(DEPTH_STEPS - 1, Math.max(0, Math.floor(t * DEPTH_STEPS)));
       }
-      c = { bins, cols: Array.from({ length: DEPTH_STEPS }, (_, b) => gradColor({ gradType: 'depth' }, (b + 0.5) / DEPTH_STEPS)) };
+      c = { dens, bins, cols: Array.from({ length: DEPTH_STEPS }, (_, b) => gradColor({ gradType: 'depth' }, (b + 0.5) / DEPTH_STEPS)) };
       _paint.set(res, c);
     }
     return { ...c, edge };

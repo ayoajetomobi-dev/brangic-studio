@@ -2,7 +2,7 @@
 
 Generator for the brand's 0/1 graphics: circles are 0s, pills are 1s. Five tabs: Logo, The Orb, Scene, Picture and Pattern.
 
-- **Logo:** Comput opens here. The logo, locked to the designer's original settings; nothing changed in another tab reaches it. Exports as **PNG only, at 1K, 4K or 8K**. It is drawn at 1K, where the marks look right (477,867 marks, 1.06 px each), and 4K and 8K are that same logo scaled up. Colourways: Black, White, Black on white, White on black, Sweep, or any colour.
+- **Logo:** Comput opens here. The logo, locked to the designer's original settings; nothing changed in another tab reaches it. Exports as **PNG only, at 1K, 4K or 8K**. It is drawn at 1K, where the marks look right (477,867 marks, 1.06 px each), and 4K and 8K are that same logo scaled up. Colourways: Black, White, Black on white, White on black, or any colour.
 - **The Orb:** the logo's ball, open to change: centre diffusion (Cross, Hamburger, or Halo with its own centre, middle and edge density), light, marks and colour.
 - **Scene:** illustrations from 3D shapes (sphere, cube, cylinder, ring, capsule, or your own drawn with the Pen), up to 24 layers. Layers can be hidden, renamed, reordered, melted together, or cut from the layers above. Start from a ready-made scene or save your own.
 - **Picture:** any picture or 3D render turned into 0s and 1s. Dark areas pack tight, light areas stay sparse, and pills follow the shapes. Cut-out PNGs work best. **3D form** rounds a flat cut-out (Inflate) or follows a normal map from 3D software.
