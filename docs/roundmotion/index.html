@@ -121,10 +121,10 @@ const Comput = (() => {
     // colour
     color: '#000000', background: 'none', seed: 3,   // the shared logo: pure black on transparent
     logoColor: '#000000', logoBg: 'none',            // the Logo tab's own colours (the app's; the engine ignores them)
-    // gradient colour: across the whole picture, or (halation) only on the marks near its edges
-    gradType: 'off',     // 'off', 'linear', 'radial' or 'angular'
-    gradStops: [[0, '#ff5a1f'], [0.5, '#e8338a'], [1, '#4b3bff']],   // [position 0…1, colour]
-    gradAX: 0.2, gradAY: 0.2, gradBX: 0.8, gradBY: 0.8,             // the two handles, as a share of the width and height
+    // gradient colour: one of Round's four, or your own
+    gradType: 'off',     // 'off', 'sweep', 'bloom', 'depth', 'bands' (official), or 'linear' / 'radial' (your own)
+    gradStops: [[0, '#0088f5'], [0.5, '#fa67a7'], [1, '#f5bd1a']],   // your own: [position 0…1, colour]
+    gradAX: 0.2, gradAY: 0.2, gradBX: 0.8, gradBY: 0.8,             // your own: the two handles, as a share of the width and height
     halation: false,     // true: the gradient only on the edge marks; the rest keep the mark colour
     halationWidth: 30,   // % of the way in from the edge that the gradient reaches
     halationBlend: 85,   // 0 = a crisp band, 100 = the colour seeps in through the particles, unevenly round the edge
@@ -929,24 +929,6 @@ const Comput = (() => {
     const k = keepFn(p.centreMode === 'hamburger' || p.centreMode === 'halo' ? p.centreMode : 'cross', centrePct, p.centreReach, true, ex);
     return (x, y) => k(x, y, Math.sqrt(Math.max(0, 1 - x * x - y * y)));
   }
-  // one animated SVG: the marks appear in batches, in a random order
-  function buildUpSvg(res, p, seconds = 3, groups = 24, loop = false) {
-    const W = res.width, H = res.height, R = rng(p.seed + 5), n = res.n;
-    const bucket = new Uint8Array(n); for (let i = 0; i < n; i++) bucket[i] = Math.min(groups - 1, (R() * groups) | 0);
-    const plan = paintPlan(res, p);
-    const parts = [];
-    for (let g = 0; g < groups; g++) {
-      const sub = { ...res, shape: res.shape.map((v, i) => (bucket[i] === g ? v : -1)) };
-      parts.push(`<g class="b" style="animation-delay:${((g / groups) * seconds * 0.85).toFixed(3)}s">${marks(sub, p, 'compact', 1, W <= 512 ? 2 : 1, plan)}</g>`);
-    }
-    const dur = Math.max(0.2, (seconds / groups) * 2.5).toFixed(2);
-    const css = loop
-      ? `.b{opacity:0;animation:a ${seconds * 1.4}s ease-in-out infinite}@keyframes a{0%{opacity:0}12%{opacity:1}75%{opacity:1}100%{opacity:0}}`
-      : `.b{opacity:0;animation:a ${dur}s ease-out forwards}@keyframes a{to{opacity:1}}@media (prefers-reduced-motion:reduce){.b{animation:none;opacity:1}}`;
-    return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">` +
-      `<!-- Comput · build up · ${seconds}s · ${res.circles} 0s · ${res.lines} 1s · seed ${p.seed} -->` +
-      `<style>${css}</style>` + bgRect(p, W, H) + parts.join('') + `</svg>`;
-  }
 
   // =================== scenes: Comput's own 3D shapes ===================
   // scene = { shapes: [{ type, x, y, z, size, q, rx, ry, rz }], melt, ground, yaw, pitch, aspect }
@@ -1330,16 +1312,31 @@ const Comput = (() => {
     return res;
   }
 
-  // ---------- colour: one colour, or a gradient across the picture ----------
-  // The gradient's two handles are shares of the width and height. Linear runs from A to B; radial
-  // is centred on A and reaches B; angular sweeps clockwise round A, starting towards B.
+  // ---------- colour: one colour, or a gradient ----------
+  // Round's four gradients are laid over the artwork itself (the box round its marks), so they sit
+  // the same way whatever the artboard:
+  //   sweep  the brand gradient: 120 degrees, blue to pink to yellow, eased in OKLab (33 steps)
+  //   bloom  the orb's light: radial from 50% 62%, yellow, pink at 35%, blue from 70%
+  //   bands  120 degrees, hard stops at the brand's proportions: blue to 50%, pink to 83%, yellow
+  //   depth  colour by form: blue where it is thickest, warming to every edge; chosen mark by mark
   // Halation puts the gradient only on the marks near the edges, chosen mark by mark so the
   // change dissolves through the 0s and 1s; the rest keep the mark colour.
+  // Your own gradient (linear / radial) is placed with two handles, as shares of the artboard.
+  const SWEEP = '0088f5 2c87f3 4086f1 5085ef 5f83ec 6d81e9 7c7fe5 8a7de1 987add a777d8 b574d2 c370cc d06dc5 dc6abe e768b7 f167af fa67a7 ff6c9f ff7598 ff7e92 ff858d ff8c87 ff9381 ff997b ff9e73 ffa36b ffa760 ffab54 ffae44 fdb238 fab630 f8ba26 f5bd1a'.split(' ').map((c, i) => [i / 32, '#' + c]);
+  const BLUE = '#0088f5', PINK = '#fa67a7', YELLOW = '#f5bd1a';
+  const BRAND_GRADS = {
+    sweep: { label: 'Sweep', kind: 'linear', stops: SWEEP },
+    bloom: { label: 'Bloom', kind: 'radial', stops: [[0, YELLOW], [0.35, PINK], [0.7, BLUE]] },
+    depth: { label: 'Depth', kind: 'depth', stops: [[0, BLUE], [0.5, PINK], [1, YELLOW]] },
+    bands: { label: 'Bands', kind: 'linear', stops: [[0, BLUE], [0.5, BLUE], [0.5, PINK], [0.83, PINK], [0.83, YELLOW], [1, YELLOW]] },
+  };
   const GRAD_KEYS = ['gradType', 'gradStops', 'gradAX', 'gradAY', 'gradBX', 'gradBY', 'halation', 'halationWidth', 'halationBlend'];
-  const gradOn = (p) => p.gradType === 'linear' || p.gradType === 'radial' || p.gradType === 'angular';
+  const gradKind = (p) => (BRAND_GRADS[p.gradType] ? BRAND_GRADS[p.gradType].kind : p.gradType === 'linear' || p.gradType === 'radial' ? p.gradType : null);
+  const gradOn = (p) => !!gradKind(p);
   const hexRgb = (h) => { h = String(h).replace('#', ''); if (h.length === 3) h = h.replace(/./g, '$&$&'); const v = parseInt(h, 16) || 0; return [(v >> 16) & 255, (v >> 8) & 255, v & 255]; };
   const rgbHex = (c) => '#' + c.map((v) => Math.round(Math.min(255, Math.max(0, v))).toString(16).padStart(2, '0')).join('');
   function gradStopsOf(p) {
+    if (BRAND_GRADS[p.gradType]) return BRAND_GRADS[p.gradType].stops;
     const s = (Array.isArray(p.gradStops) && p.gradStops.length ? p.gradStops : DEFAULTS.gradStops)
       .map(([o, c]) => [Math.min(1, Math.max(0, +o || 0)), c]).sort((a, b) => a[0] - b[0]);
     return s.length === 1 ? [s[0], [1, s[0][1]]] : s;
@@ -1353,13 +1350,28 @@ const Comput = (() => {
     }
     return s[s.length - 1][1];
   }
-  function gradGeom(p, W, H) { return { ax: p.gradAX * W, ay: p.gradAY * H, bx: p.gradBX * W, by: p.gradBY * H }; }
+  // the box round the marks
+  const _box = new WeakMap();
+  function boundsOf(res) {
+    let b = _box.get(res); if (b) return b;
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (let i = 0; i < res.n; i++) if (res.shape[i] === 0 || res.shape[i] === 1) {
+      const x = res.x[i], y = res.y[i]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+    }
+    b = x1 > x0 && y1 > y0 ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : { x: 0, y: 0, w: res.width, h: res.height };
+    _box.set(res, b); return b;
+  }
+  function gradGeom(p, W, H, res) {   // the two ends (linear) or the centre and a point on the edge (radial), in px
+    if (!BRAND_GRADS[p.gradType]) return { ax: p.gradAX * W, ay: p.gradAY * H, bx: p.gradBX * W, by: p.gradBY * H };
+    const b = res ? boundsOf(res) : { x: 0, y: 0, w: W, h: H }, cx = b.x + b.w / 2;
+    if (p.gradType === 'bloom') { const cy = b.y + b.h * 0.62; return { ax: cx, ay: cy, bx: cx + Math.hypot(b.w * 0.5, b.h * 0.62), by: cy }; }
+    const a = (120 * Math.PI) / 180, sx = Math.sin(a), sy = -Math.cos(a), L = (Math.abs(b.w * sx) + Math.abs(b.h * sy)) / 2, cy = b.y + b.h / 2;   // as CSS draws 120deg
+    return { ax: cx - sx * L, ay: cy - sy * L, bx: cx + sx * L, by: cy + sy * L };
+  }
   function gradT(p, g, X, Y) {     // where a point (px) falls along the gradient, 0…1
     const dx = g.bx - g.ax, dy = g.by - g.ay;
-    if (p.gradType === 'linear') { const L = dx * dx + dy * dy || 1; return Math.min(1, Math.max(0, ((X - g.ax) * dx + (Y - g.ay) * dy) / L)); }
-    if (p.gradType === 'radial') return Math.min(1, Math.hypot(X - g.ax, Y - g.ay) / (Math.hypot(dx, dy) || 1));
-    const a = Math.atan2(Y - g.ay, X - g.ax) - Math.atan2(dy, dx);
-    return ((a / 6.283185307179586) % 1 + 1) % 1;
+    if (gradKind(p) === 'radial') return Math.min(1, Math.hypot(X - g.ax, Y - g.ay) / (Math.hypot(dx, dy) || 1));
+    const L = dx * dx + dy * dy || 1; return Math.min(1, Math.max(0, ((X - g.ax) * dx + (Y - g.ay) * dy) / L));
   }
   // how deep each mark sits inside its shape: 0 on the edge, 1 at the deepest point
   function depthOf(res) {
@@ -1393,15 +1405,12 @@ const Comput = (() => {
       return a + (b - a) * su + (c - a) * sv + (a - b - c + d) * su * sv;
     };
   }
-  // which marks take the gradient: all of them, or with halation the ones near the edges
-  const _paint = new WeakMap();
-  function paintPlan(res, p) {
-    if (!gradOn(p)) return null;
-    const W = res.width, H = res.height, g = gradGeom(p, W, H);
-    if (!p.halation) return { g, edge: null };
+  // halation: 1 for the marks near the edges that take the gradient, 0 for the rest
+  const _edge = new WeakMap();
+  function edgeOf(res, p) {
     const blend = Math.min(1, Math.max(0, (p.halationBlend ?? 85) / 100)), key = p.halationWidth + '|' + blend + '|' + p.seed;
-    let c = _paint.get(res); if (c && c.key === key) return { g, edge: c.edge };
-    const D = depthOf(res), w = Math.max(0.01, p.halationWidth / 100), edge = new Uint8Array(res.n);
+    let c = _edge.get(res); if (c && c.key === key) return c.edge;
+    const W = res.width, H = res.height, D = depthOf(res), w = Math.max(0.01, p.halationWidth / 100), edge = new Uint8Array(res.n);
     // the colour seeps in through the particles rather than sitting on the edge as a band:
     // black and colour stay mixed even at the very edge, it fades gradually inward, and how far
     // in it reaches drifts round the shape (two layers of noise), so it is never an even ring
@@ -1416,8 +1425,37 @@ const Comput = (() => {
       const r = ((Math.imul(i + 1, 2654435761) ^ Math.imul(p.seed + 77, 40503)) >>> 0) / 4294967296;
       edge[i] = r < pe ? 1 : 0;
     }
-    _paint.set(res, { key, edge });
-    return { g, edge };
+    _edge.set(res, { key, edge }); return edge;
+  }
+  // how the marks are painted: { g } one gradient across them, or { bins, cols } a colour per mark (Depth);
+  // edge: with halation, which marks take it (the others keep the mark colour)
+  const DEPTH_STEPS = 48, _paint = new WeakMap();
+  function paintPlan(res, p) {
+    const kind = gradKind(p); if (!kind) return null;
+    const edge = p.halation ? edgeOf(res, p) : null;
+    if (kind !== 'depth') return { g: gradGeom(p, res.width, res.height, res), edge };
+    let c = _paint.get(res);
+    if (!c) {
+      const bins = new Uint8Array(res.n), D = res.dens ? null : depthOf(res);
+      for (let i = 0; i < res.n; i++) {
+        // a pattern carries its own density; any other shape goes by the distance in from its outline
+        const t = res.dens ? 1 - Math.min(1, res.dens[i]) + (((Math.imul(i + 1, 2654435761) >>> 0) / 4294967296) - 0.5) * 0.12 : Math.pow(1 - D[i], 1.8);
+        bins[i] = Math.min(DEPTH_STEPS - 1, Math.max(0, Math.floor(t * DEPTH_STEPS)));
+      }
+      c = { bins, cols: Array.from({ length: DEPTH_STEPS }, (_, b) => gradColor({ gradType: 'depth' }, (b + 0.5) / DEPTH_STEPS)) };
+      _paint.set(res, c);
+    }
+    return { ...c, edge };
+  }
+  // every mark's colour as bytes (r, g, b, 255), for the motion player
+  function markColours(res, p) {
+    const out = new Uint8Array(res.n * 4), plan = paintPlan(res, p), put = (i, c) => { out[4 * i] = c[0]; out[4 * i + 1] = c[1]; out[4 * i + 2] = c[2]; out[4 * i + 3] = 255; };
+    const base = hexRgb(p.color), on = (i) => plan && (!plan.edge || plan.edge[i]);
+    if (!plan) { for (let i = 0; i < res.n; i++) put(i, base); return out; }
+    if (plan.bins) { const cs = plan.cols.map(hexRgb); for (let i = 0; i < res.n; i++) put(i, on(i) ? cs[plan.bins[i]] : base); return out; }
+    const lut = Array.from({ length: 512 }, (_, k) => hexRgb(gradColor(p, k / 511)));
+    for (let i = 0; i < res.n; i++) put(i, on(i) ? lut[Math.round(gradT(p, plan.g, res.x[i], res.y[i]) * 511)] : base);
+    return out;
   }
 
   // ---------- SVG ----------
@@ -1429,17 +1467,10 @@ const Comput = (() => {
   function marks(res, p, mode, k = 1, dec = 2, plan) {
     plan = plan === undefined ? paintPlan(res, p) : plan;
     if (!plan) return marksIn(res, p, mode, k, dec, null, esc(p.color), '');
-    // one gradient (linear / radial) as an SVG gradient; angular has no SVG form, so each mark
-    // takes the colour at its angle (in 96 steps, too fine to see)
-    const { g, edge } = plan, sel = (want) => (edge ? (i) => edge[i] === want : () => true);
-    let out = edge ? marksIn(res, p, mode, k, dec, sel(0), esc(p.color), '') : '';
-    if (p.gradType === 'angular') {
-      const bins = new Uint8Array(res.n), STEPS = 96, inEdge = sel(1);
-      for (let i = 0; i < res.n; i++) bins[i] = Math.min(STEPS - 1, Math.floor(gradT(p, g, res.x[i], res.y[i]) * STEPS));
-      for (let b = 0; b < STEPS; b++) out += marksIn(res, p, mode, k, dec, (i) => bins[i] === b && inEdge(i), esc(gradColor(p, (b + 0.5) / STEPS)), '');
-      return out;
-    }
-    return out + marksIn(res, p, mode, k, dec, sel(1), null, '', g);
+    const { edge } = plan, on = edge ? (i) => edge[i] === 1 : null;
+    const inside = edge ? marksIn(res, p, mode, k, dec, (i) => edge[i] === 0, esc(p.color), '') : '';   // halation: the inside keeps the mark colour
+    if (plan.bins) return inside + plan.cols.map((c, b) => marksIn(res, p, mode, k, dec, (i) => plan.bins[i] === b && (!on || on(i)), esc(c), '')).join('');   // Depth: a group per colour
+    return inside + marksIn(res, p, mode, k, dec, on, null, '', plan.g);
   }
   // the markup for the marks that pass keep(i), in one colour (col) or one gradient (geometry g)
   function marksIn(res, p, mode, k, dec, keep, col, _, g) {
@@ -1450,8 +1481,8 @@ const Comput = (() => {
     // a gradient is drawn in the marks' own units: unit = px per unit of the coordinates written
     const grad = (unit) => {
       const id = 'cg' + (++gid), s = gradStopsOf(p), q = (v) => r2(v / unit);
-      const stops = s.map(([o, cc]) => `<stop offset="${r2(o)}" stop-color="${esc(cc)}"/>`).join('');
-      const def = p.gradType === 'radial'
+      const stops = s.map(([o, cc]) => `<stop offset="${Math.round(o * 1e4) / 1e4}" stop-color="${esc(cc)}"/>`).join('');
+      const def = gradKind(p) === 'radial'
         ? `<radialGradient id="${id}" gradientUnits="userSpaceOnUse" cx="${q(g.ax)}" cy="${q(g.ay)}" r="${q(Math.hypot(g.bx - g.ax, g.by - g.ay) || 1)}">${stops}</radialGradient>`
         : `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${q(g.ax)}" y1="${q(g.ay)}" x2="${q(g.bx)}" y2="${q(g.by)}">${stops}</linearGradient>`;
       return { def: `<defs>${def}</defs>`, paint: `url(#${id})` };
@@ -1498,7 +1529,7 @@ const Comput = (() => {
   function svg(res, p, mode = 'elements') {
     const W = res.width, H = res.height, dec = W <= 512 ? 2 : 1;
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">` +
-      `<!-- Comput · ${res.kind === 'image' ? 'illustration' : 'sphere'} · ${W}x${H}px · ${res.circles} 0s · ${res.lines} 1s · mark ${r2(res.grain)}px · seed ${p.seed} -->` +
+      `<!-- Comput · ${res.kind === 'image' ? 'illustration' : res.kind} · ${W}x${H}px · ${res.circles} 0s · ${res.lines} 1s · mark ${r2(res.grain)}px · seed ${p.seed} -->` +
       bgRect(p, W, H) + marks(res, p, mode, 1, dec) + `</svg>`;
   }
 
@@ -1526,11 +1557,11 @@ const Comput = (() => {
     const groups = results.map((r, i) =>
       `<g class="c c${i}"${i === def ? '' : ' display="none"'} data-size="${r.size}">${marks(r, p, 'compact', V / r.size, 1)}</g>`).join('');
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${V} ${VH}">` +
-      `<!-- Comput · responsive ${results[0].kind === 'image' ? 'illustration' : 'sphere'} · detail levels ${sizes.join('/')}px wide · switch at ${t.join('/')}px · seed ${p.seed} -->` +
+      `<!-- Comput · responsive ${results[0].kind === 'image' ? 'illustration' : results[0].kind} · detail levels ${sizes.join('/')}px wide · switch at ${t.join('/')}px · seed ${p.seed} -->` +
       `<style>${css}</style>` + bgRect(p, V, VH) + groups + `</svg>`;
   }
 
-  return { DEFAULTS, POSITION_KEYS, TONE_KEYS, GRAD_KEYS, gradOn, gradStopsOf, gradColor, gradGeom, gradT, paintPlan, depthOf, coverage, pickShape, boundOf, knockout, splinePoints, pathPoints, toBezier, splitPath, fitPath, bezSeg, bezAt, drawnField, DRAWN_GRID, DRAWN_EXT, DRAWN_SLOTS, camera, framing, projectPoint, groundY, rotMat, matToEuler, axisMat, matMul, logoDensity, shapeExtent, diffusionKeep, buildUpSvg, rng, plan, imagePlan, sampleImage, combine, inflate, renderScene, projectShape, aspectOf, SHAPES, SCENES, generate, positions, place, positionsKey, svg, responsiveSvg, thresholds, Cancelled };
+  return { DEFAULTS, POSITION_KEYS, TONE_KEYS, GRAD_KEYS, gradOn, gradStopsOf, gradColor, gradGeom, gradT, gradKind, BRAND_GRADS, boundsOf, markColours, paintPlan, depthOf, coverage, pickShape, boundOf, knockout, splinePoints, pathPoints, toBezier, splitPath, fitPath, bezSeg, bezAt, drawnField, DRAWN_GRID, DRAWN_EXT, DRAWN_SLOTS, camera, framing, projectPoint, groundY, rotMat, matToEuler, axisMat, matMul, logoDensity, shapeExtent, diffusionKeep, rng, plan, imagePlan, sampleImage, combine, inflate, renderScene, projectShape, aspectOf, SHAPES, SCENES, generate, positions, place, positionsKey, svg, responsiveSvg, thresholds, Cancelled };
 })();
 if (typeof module !== 'undefined') module.exports = Comput;
 </script>

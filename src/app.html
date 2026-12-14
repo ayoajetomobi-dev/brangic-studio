@@ -76,7 +76,8 @@ input[type=range]:focus-visible { outline: 1px dashed var(--ink); outline-offset
 
 .field { display: flex; align-items: center; gap: 8px; border: 1px solid var(--ink); border-radius: 999px; padding: 4px 6px 4px 14px; min-width: 0 }
 .field input { border: 0; background: transparent; width: 100%; min-width: 0; font-size: 15px; outline: none; font-variant-numeric: tabular-nums }
-.pair .field input[type=text] { font-size: 13px }
+.pair .field { padding-left: 12px; gap: 6px }
+.pair .field input[type=text] { font-size: 12px }
 .field .unit { font-size: 10.5px; letter-spacing: .08em; color: var(--mute) }
 .field input[type=color] { width: 26px; height: 26px; padding: 0; border-radius: 50%; overflow: hidden; flex: none; cursor: pointer }
 .field input[type=color]::-webkit-color-swatch-wrapper { padding: 0 } .field input[type=color]::-webkit-color-swatch { border: 0; border-radius: 50% }
@@ -90,11 +91,20 @@ input[type=range]:focus-visible { outline: 1px dashed var(--ink); outline-offset
 /* light pad: drag the dot to place the light on the ball */
 .src { padding: 6px; border-radius: 999px }
 .src .seg { border: 0; padding: 0 }
-.src .seg button { padding: 10px 8px; font-size: 11px }
+.src .seg button { padding: 10px 2px; font-size: 10.5px; letter-spacing: .06em }
 .imgrow { display: flex; gap: 12px; align-items: center }
-.thumb { width: 64px; height: 64px; flex: none; border-radius: 14px; object-fit: contain; background: var(--board); outline: 1px solid var(--rule) }
+.thumb { cursor: pointer; width: 64px; height: 64px; flex: none; border-radius: 14px; object-fit: contain; background: var(--board); outline: 1px solid var(--rule) }
 .imgbtns { display: flex; flex-direction: column; gap: 6px; min-width: 0; flex: 1 }
+.imgname { font-size: 12px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .chip .x { margin-left: 6px; opacity: .6 }
+.chip .sw { display: inline-block; width: 13px; height: 13px; border-radius: 50%; margin: 0 6px 0 -3px; vertical-align: -2px }
+.chip[aria-pressed=true] .sw { outline: 1px solid var(--panel) }
+/* the six patterns, as small pictures */
+.pats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 8px }
+.pat { border: 0; background: none; padding: 0; cursor: pointer; text-align: left; font-size: 11.5px; display: flex; flex-direction: column; gap: 5px }
+.pat canvas { display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: 10px; background: var(--board); outline: 1px solid var(--rule) }
+.pat[aria-pressed=true] canvas { outline: 2px solid var(--ink) }
+.pat:focus-visible { outline: 1px dashed var(--ink); outline-offset: 3px; border-radius: 10px }
 /* layers: top of the list is drawn first; a cut carves the layers above it */
 .layers { display: flex; flex-direction: column; border: 1px solid var(--ink); border-radius: 14px; overflow: hidden; max-height: 280px; overflow-y: auto }
 .layer { display: flex; align-items: center; gap: 8px; padding: 6px 10px 6px 6px; font-size: 12px; cursor: pointer; border-top: 1px solid var(--rule) }
@@ -109,7 +119,7 @@ input[type=range]:focus-visible { outline: 1px dashed var(--ink); outline-offset
 .lbtns { display: flex; gap: 6px; flex-wrap: wrap }
 .lbtns .btn { flex: 1 }
 .view.scene canvas { cursor: grab; touch-action: none } .view.scene.grabbing canvas { cursor: grabbing }
-.steps { margin: 0; padding-left: 18px; font-size: 12px; line-height: 1.6; color: var(--mute) } .steps b { color: var(--ink); font-weight: 600 }
+
 .dock { display: flex; align-items: center; justify-content: center; gap: 8px 12px; padding: 10px 14px; border-top: 1px solid var(--rule); flex-wrap: wrap }
 .tgrp { display: flex; border: 1px solid var(--ink); border-radius: 999px; padding: 2px; gap: 2px }
 .tb { width: 32px; height: 32px; border-radius: 50%; border: 0; background: transparent; color: inherit; display: grid; place-items: center; cursor: pointer; padding: 0; flex: none }
@@ -155,7 +165,7 @@ details.more[open] > summary .pm::before { content: "–" } details.more:not([op
   background-image: linear-gradient(45deg, var(--board-2) 25%, transparent 25%, transparent 75%, var(--board-2) 75%), linear-gradient(45deg, var(--board-2) 25%, transparent 25%, transparent 75%, var(--board-2) 75%);
   background-size: 16px 16px; background-position: 0 0, 8px 8px; outline: 1px solid var(--rule) }
 .board canvas, .board img { display: block }
-.board #gl, .board #ov { position: absolute; left: 0; top: 0; pointer-events: none }
+.board #gl, .board #ov, .board #mv { position: absolute; left: 0; top: 0; pointer-events: none }
 .board #gl { opacity: 0; transition: opacity .18s ease-out }
 .board #gl.on { opacity: 1; transition: none }
 @media (prefers-reduced-motion: reduce) { .board #gl { transition: none } }
@@ -191,7 +201,6 @@ details.more[open] > summary .pm::before { content: "–" } details.more:not([op
 #ov .rb { fill: none; stroke: #121312; stroke-width: 1; vector-effect: non-scaling-stroke; stroke-dasharray: 4 4; opacity: .7 }
 #ov path.halo { fill: none }
 #ov .dpath { fill: rgba(18, 19, 18, .06); stroke: #121312; stroke-width: 1.5; vector-effect: non-scaling-stroke; stroke-dasharray: 5 4 }
-.kbd { font-size: 11px; color: var(--mute) }
 .board .tag { position: absolute; left: 0; top: -18px; font-size: 10px; letter-spacing: .08em; color: var(--mute); white-space: nowrap }
 .view.one .board { margin: auto }
 
@@ -203,15 +212,15 @@ details.more[open] > summary .pm::before { content: "–" } details.more:not([op
 .btn { border: 1px solid var(--ink); border-radius: 999px; padding: 10px 18px; background: var(--ink); color: var(--panel); cursor: pointer; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; font-weight: 600; display: inline-flex; gap: 8px; align-items: center; justify-content: center }
 .btn.ghost { background: transparent; color: var(--ink) }
 .btn.sm { padding: 7px 14px }
-.note { font-size: 11.5px; color: var(--mute); max-width: 52ch; text-wrap: pretty }
+
 .toast { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--ink); color: var(--panel); padding: 9px 16px; border-radius: 999px; font-size: 12px; opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 5 }
 .toast.on { opacity: 1 }
 
-textarea.ask { width: 100%; min-height: 76px; resize: vertical; border: 1px solid var(--ink); border-radius: 16px; background: transparent; padding: 10px 12px; font: inherit; font-size: 13px; color: inherit }
-textarea.ask:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px }
-.rsp-ctl { display: flex; gap: 10px 18px; align-items: center; padding: 10px 14px 10px 18px; border-bottom: 1px solid var(--rule); flex-wrap: wrap }
-.rsp-ctl .w { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 220px }
-.rsp-ctl input[type=range] { flex: 1 }
+
+.toolrow { display: flex; gap: 10px 18px; align-items: center; padding: 10px 14px 10px 18px; border-bottom: 1px solid var(--rule); flex-wrap: wrap }
+.toolrow .w { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 220px }
+.toolrow input[type=range] { flex: 1 }
+#motCtl .w { min-width: 165px } #motCtl .seg button { padding: 6px 9px }
 
 @media (max-width: 900px) {
   html, body { height: auto }
@@ -220,14 +229,12 @@ textarea.ask:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px
   .stage { order: -1 }
   .view { min-height: 78vw; max-height: 80vh }
   .controls { overflow: visible; padding-right: 0 }
-  .opt { display: none }
 }
 </style>
 
 <div class="app">
   <header>
     <div class="brand"><b>COMPUT</b></div>
-    <span class="lab mute opt">Sphere / 0 + 1 / SVG</span>
     <div class="hdr-read lab">
       <button class="iconbtn" id="theme" title="Switch light or dark interface" aria-label="Switch light or dark interface">
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor"><circle cx="8" cy="8" r="6.5"/><path d="M8 1.5a6.5 6.5 0 0 1 0 13z" fill="currentColor"/></svg>
@@ -239,40 +246,35 @@ textarea.ask:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px
     <aside class="controls" id="controls">
       <section class="mod src"><div class="seg" id="srcSeg" role="group" aria-label="What to make"></div></section>
 
-      <section class="mod">
+      <section class="mod" id="sizeModule">
         <div class="mod-h"><span class="lab" id="sizeLab">Size</span></div>
-        <div class="field"><input id="size" type="number" min="16" max="10000" step="1" inputmode="numeric" aria-label="Output size in pixels"><span class="unit">PX</span></div>
+        <div class="field" data-nologo><input id="size" type="number" min="16" max="8192" step="1" inputmode="numeric" aria-label="Export size in pixels"><span class="unit">PX</span></div>
         <div class="chips" id="sizeChips"></div>
-        <p class="sub" data-src="sphere">Fine grain at every size. Use 1:1 to view at actual size.</p>
-        <p class="sub" data-src="logo">Export size in pixels. Use 1:1 to view at actual size.</p>
       </section>
 
       <section class="mod" data-src="logo">
-        <div class="mod-h"><span class="lab">Logo</span><span class="lab mute">Locked</span></div>
-        <p class="sub" style="margin:0">Brand master. Light, density and arrangement are fixed.</p>
-        <ol class="steps"><li>Set the size</li><li>Choose a colourway</li><li>Export SVG or PNG</li></ol>
-        <div class="group-t">Colourway</div>
+        <div class="mod-h"><span class="lab">Colourway</span></div>
         <div class="chips" id="logoChips"></div>
-        <p class="sub" style="margin:0">Above 512 px, PNG is the lighter file.</p>
+      </section>
+
+      <section class="mod" data-src="pattern">
+        <div class="mod-h"><span class="lab">Pattern</span></div>
+        <div class="pats" id="patChips"></div>
       </section>
 
       <section class="mod" data-nologo>
-        <div class="mod-h"><span class="lab">Look</span><span class="lab mute">Presets</span></div>
+        <div class="mod-h"><span class="lab">Look</span></div>
         <div class="chips" id="lookChips"></div>
-        <div class="pair"><button class="btn ghost sm" id="saveLook">Save this look</button><button class="btn ghost sm" id="exportLib">Export for the team</button></div>
-        <button class="btn ghost sm" id="importLib">Import looks and scenes</button>
+        <div class="lbtns"><button class="btn ghost sm" id="saveLook" title="Save these settings as a look">Save</button><button class="btn ghost sm" id="exportLib" title="Saved looks and scenes, as one file">Share</button><button class="btn ghost sm" id="importLib" title="Add looks and scenes from a file">Import</button></div>
         <input type="file" id="libFile" accept="application/json,.json" hidden>
-        <p class="sub" style="margin:0">Stored in this browser. Export to share with others.</p>
       </section>
 
       <section class="mod" data-src="scene">
-        <div class="mod-h"><span class="lab">Scene</span><span class="lab mute">Layers</span></div>
+        <div class="mod-h"><span class="lab">Scene</span></div>
         <div class="row"><label>Start from</label><span></span></div>
         <div class="chips" id="presetChips"></div>
-        <p class="sub" style="margin:0">Add, draw or clear shapes from the toolbar below the artboard.</p>
         <div class="group-t">Layers</div>
         <div class="layers" id="shapeChips" role="listbox" aria-label="Layers"></div>
-        <p class="sub" id="shapeHint" style="margin:0"></p>
         <div class="lbtns" id="shapeBtns">
           <button class="btn ghost sm" id="upShape" title="Move layer up">Up</button><button class="btn ghost sm" id="downShape" title="Move layer down">Down</button>
           <button class="btn ghost sm" id="dupShape" title="Duplicate (Shift+D)">Duplicate</button><button class="btn ghost sm" id="delShape" title="Remove (Delete)">Remove</button>
@@ -281,12 +283,6 @@ textarea.ask:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px
         <button class="btn ghost sm" id="editPts" hidden title="Edit points (or double-click the shape)">Edit points</button>
         <div class="rows" id="shapeRows"></div>
         <label class="toggle" id="cutRow">Cut from layers above<input type="checkbox" id="cutShape"></label>
-        <div class="group-t">Describe a scene</div>
-        <div id="aiBox" hidden>
-          <textarea class="ask" id="aiText" aria-label="Describe a scene" placeholder="A tall pill leaning against a big ring, lit from the top right"></textarea>
-          <div class="pair" style="margin-top:8px"><button class="btn sm" id="aiGo">Build it</button><button class="btn ghost sm" id="aiStop" disabled>Stop</button></div>
-        </div>
-        <p class="sub" id="aiNote" style="margin:0">Available in the Claude version of Comput.</p>
       </section>
 
       <section class="mod" data-src="scene">
@@ -297,24 +293,14 @@ textarea.ask:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px
         <div class="group-t">Saved scenes</div>
         <div class="chips" id="savedChips"></div>
         <button class="btn ghost sm" id="saveScene">Save this scene</button>
-        <p class="sub" style="margin:0">Stored in this browser.</p>
       </section>
 
       <section class="mod" data-src="image">
-        <div class="mod-h"><span class="lab">Image</span><span class="lab mute" id="imgName"></span></div>
-        <div class="imgrow">
-          <img class="thumb" id="thumb" alt="Source image">
-          <div class="imgbtns">
-            <button class="btn ghost sm" id="pick">Choose image</button>
-            <button class="btn ghost sm" id="useSample">Use sample</button>
-            <button class="btn ghost sm" id="clearImg">Clear</button>
-          </div>
-          <input type="file" id="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden>
-        </div>
-        <p class="sub">Drop or paste an image. Cut-out PNGs work best.</p>
+        <div class="mod-h"><span class="lab">Picture</span></div>
+        <div class="imgrow"><img class="thumb" id="thumb" alt="Source picture" title="Choose image"><span class="imgname" id="imgName"></span></div>
+        <input type="file" id="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden>
         <div class="group-t">3D form</div>
         <div class="seg" id="nSeg" role="group" aria-label="3D form"></div>
-        <p class="sub" id="nHint" style="margin:0"></p>
         <div class="rows" id="inflateRows"></div>
         <div class="imgrow" id="nFileRow">
           <img class="thumb" id="nThumb" alt="Normal map">
@@ -329,8 +315,7 @@ textarea.ask:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px
       </section>
 
       <section class="mod" data-src="image scene">
-        <div class="mod-h"><span class="lab">Tone</span><span class="lab mute">Light and shadow</span></div>
-        <p class="sub" id="toneNote" style="margin:0">Lit by Comput. Adjust in the Light panel.</p>
+        <div class="mod-h"><span class="lab">Tone</span></div>
         <div class="rows" id="toneRows"></div>
         <label class="toggle">Invert (light marks on dark)<input type="checkbox" id="invert"></label>
         <label class="toggle">Remove plain background<input type="checkbox" id="knockout"></label>
@@ -343,15 +328,15 @@ textarea.ask:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px
       </section>
 
       <section class="mod" id="lightMod">
-        <div class="mod-h"><span class="lab">Light</span><span class="lab mute">Drag the dot</span></div>
+        <div class="mod-h"><span class="lab">Light</span></div>
         <div class="light">
           <svg class="pad" id="pad" viewBox="0 0 112 112" tabindex="0" role="slider" aria-label="Light position, use arrow keys to move"></svg>
           <div class="rows" id="lightRows"></div>
         </div>
       </section>
 
-      <section class="mod" data-nologo>
-        <div class="mod-h"><span class="lab">0s and 1s</span><span class="lab mute">Circles / pills</span></div>
+      <section class="mod" data-src="sphere scene image">
+        <div class="mod-h"><span class="lab">0s and 1s</span></div>
         <div class="rows" id="imgMarkRows" data-src="image scene"></div>
         <div class="rows" id="markRows"></div>
         <div class="seg" id="dirSeg" role="group" aria-label="Pill direction" data-src="sphere"></div>
@@ -367,20 +352,21 @@ textarea.ask:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px
         </div>
         <label class="toggle">Transparent background<input type="checkbox" id="transparent"></label>
         <div class="group-t" data-nologo>Gradient</div>
-        <div class="seg" id="gradSeg" role="group" aria-label="Gradient" data-nologo></div>
+        <div class="chips" id="gradChips" role="group" aria-label="Gradient" data-nologo></div>
         <div id="gradBox" data-nologo>
-          <div class="gbar" id="gbar"></div>
+          <div class="seg" id="gradSeg" role="group" aria-label="Gradient shape"></div>
+          <div class="gbar" id="gbar" style="margin-top:14px"></div>
           <div class="pair" style="margin-top:10px">
             <div class="field"><span class="unit">STOP</span><input id="gstop" type="text" spellcheck="false" aria-label="Stop colour hex"><input id="gstopPick" type="color" aria-label="Pick stop colour"></div>
             <button class="btn ghost" id="gstopDel">Remove</button>
           </div>
           <label class="toggle" style="margin-top:10px">Show handles<input type="checkbox" id="gradEdit"></label>
-          <label class="toggle">Halation (edges only)<input type="checkbox" id="halation"></label>
-          <div class="rows" id="halRows"></div>
         </div>
+        <label class="toggle" data-nologo>Halation<input type="checkbox" id="halation"></label>
+        <div class="rows" id="halRows" data-nologo></div>
       </section>
 
-      <details class="more" id="more" data-nologo>
+      <details class="more" id="more" data-src="sphere scene image">
         <summary><span class="lab" style="font-weight:600">More settings</span><span class="pm" aria-hidden="true"></span></summary>
         <div class="more-body">
           <div class="group-t">Scaling</div>
@@ -402,7 +388,7 @@ textarea.ask:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px
     <section class="stage" id="stage">
       <div class="stage-top">
         <div class="seg" id="modeSeg" role="group" aria-label="Mode">
-          <button data-v="single" aria-pressed="true">Single size</button>
+          <button data-v="single" aria-pressed="true">Still</button>
           <button data-v="responsive" aria-pressed="false">Responsive</button>
           <button data-v="motion" aria-pressed="false">Motion</button>
         </div>
@@ -415,26 +401,26 @@ textarea.ask:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px
         <button class="iconbtn" id="redo" title="Redo (Shift+Cmd/Ctrl+Z)" aria-label="Redo" disabled><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M10.5 3.5l3 3-3 3"/><path d="M13 6.5H6.5a3.75 3.75 0 0 0 0 7.5H9"/></svg></button>
         <div class="status lab" id="status"><span class="pulse"></span><span id="statusText">Ready</span></div>
       </div>
-      <div class="rsp-ctl" id="rspCtl" hidden>
+      <div class="toolrow" id="rspCtl" hidden>
         <span class="lab">Detail levels</span>
         <div class="chips" id="lodChips"></div>
         <div class="w"><span class="lab">Draw at</span><input type="range" id="rspW" min="0" max="1000" step="1" aria-label="Width the responsive SVG is drawn at"><output class="num" id="rspWOut" style="min-width:5em;text-align:right">512 PX</output></div>
       </div>
-      <div class="rsp-ctl" id="motCtl" hidden>
+      <div class="toolrow" id="motCtl" hidden>
         <div class="seg" id="motSeg" role="group" aria-label="Animation"></div>
-        <div class="w"><span class="lab">Length</span><input type="range" id="motSec" min="1" max="8" step="0.5" aria-label="Length in seconds"><output class="num" id="motSecOut" style="min-width:3.5em;text-align:right">3 S</output></div>
-        <div class="seg" id="fpsSeg" role="group" aria-label="Frames per second" style="min-width:110px"><button data-v="24" aria-pressed="true">24 fps</button><button data-v="30" aria-pressed="false">30</button></div>
-        <button class="btn sm" id="motGo">Render</button>
+        <div class="seg" id="motDirSeg" role="group" aria-label="Direction"></div>
+        <div class="seg" id="motAltSeg" role="group" aria-label="0s and 1s"></div>
+        <div class="w" id="motLowRow"><label class="lab" for="motLow">Thinnest</label><input type="range" id="motLow" min="0" max="0.8" step="0.01"><output class="num" id="motLowOut" style="min-width:3em;text-align:right"></output></div>
+        <div class="w"><label class="lab" for="motSec">Length</label><input type="range" id="motSec" min="1" max="12" step="0.5"><output class="num" id="motSecOut" style="min-width:3em;text-align:right"></output></div>
       </div>
-      <div class="rsp-ctl" id="sceneBar" hidden>
+      <div class="toolrow" id="sceneBar" hidden>
         <div class="seg" id="sceneViewSeg" role="group" aria-label="View" style="min-width:150px"><button data-v="wire" aria-pressed="false" title="Outlines only, fastest for moving around and drawing (W)">Wire</button><button data-v="render" aria-pressed="true" title="The 0s and 1s as they will export (W)">Rendered</button></div>
         <div class="seg" id="axisSeg" role="group" aria-label="Axis" style="min-width:150px"><button data-v="free" aria-pressed="true" title="Free (Esc)">Free</button><button data-v="x" aria-pressed="false" title="X axis (X)">X</button><button data-v="y" aria-pressed="false" title="Y axis (Y)">Y</button><button data-v="z" aria-pressed="false" title="Z axis (Z)">Z</button></div>
         <button class="btn ghost sm" id="resetView" title="Reset view (F)">Reset view</button>
-        <span class="kbd" id="navHint">Click to select · Drag to pan · Right-drag or Option-drag to orbit · Scroll to zoom</span>
       </div>
       <div class="bar"><i id="bar"></i></div>
       <div class="view" id="view">
-        <div class="board" id="board"><span class="tag lab" id="boardTag"></span><canvas id="cv"></canvas><canvas id="gl"></canvas><svg id="ov" aria-hidden="true"></svg><svg id="gov" aria-label="Gradient handles"></svg><img id="rspImg" alt="Responsive preview" hidden></div>
+        <div class="board" id="board"><span class="tag lab" id="boardTag"></span><canvas id="cv"></canvas><canvas id="gl"></canvas><canvas id="mv" hidden></canvas><svg id="ov" aria-hidden="true"></svg><svg id="gov" aria-label="Gradient handles"></svg><img id="rspImg" alt="Responsive preview" hidden></div>
       <div class="empty" id="emptyMsg" hidden></div>
       </div>
       <div class="dock" id="sceneDock" role="toolbar" aria-label="Scene tools" hidden>
@@ -451,22 +437,15 @@ textarea.ask:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px
       <div class="stage-foot">
         <div class="reads" id="reads"></div>
         <div class="actions" id="actSingle">
-          <div class="seg" id="fmtSeg" role="group" aria-label="SVG format" title="For Figma: editable shapes. For web: smaller file.">
-            <button data-v="elements" aria-pressed="true">For Figma</button>
-            <button data-v="compact" aria-pressed="false">For web</button>
-          </div>
-          <button class="btn ghost" id="exportPng" title="A PNG at the full size, drawn in strips so even 10K works">PNG</button>
-          <button class="btn" id="export">Export SVG</button>
-        </div>
-        <div class="actions" id="actMot" hidden>
-          <span class="note" id="motNote">Render to preview, then export.</span>
-          <button class="btn ghost" id="expFrames" disabled>SVG frames (zip)</button>
-          <button class="btn ghost" id="expAnim" disabled>Animated SVG</button>
-          <button class="btn" id="expVideo" disabled>Export video</button>
+          <button class="btn ghost" id="export" data-nologo>Export SVG</button>
+          <button class="btn" id="exportPng">Export PNG</button>
         </div>
         <div class="actions" id="actRsp" hidden>
-          <span class="note">One SVG with several detail levels, chosen by display size.</span>
           <button class="btn" id="exportRsp">Export responsive SVG</button>
+        </div>
+        <div class="actions" id="actMot" hidden>
+          <button class="btn ghost" id="motPlay">Pause</button>
+          <button class="btn" id="expVideo">Export video</button>
         </div>
       </div>
     </section>
@@ -484,70 +463,79 @@ textarea.ask:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px
 /*GPU*/
 </script>
 <script>
-/*PROMPTS*/
+/*PATTERNS*/
+</script>
+<script>
+/*MOTION*/
 </script>
 <script>
 (() => {
   const $ = (id) => document.getElementById(id);
-  const D = Comput.DEFAULTS;
-  // every setting from the designer's script: the Original look puts them back, and the Logo tab always uses them
+  // The look: the one from the globe in the presentation. Brand blue on paper, fine marks, lots of air.
+  const ROUND_LOOK = { color: '#0088f5', background: '#ecedea', imgInvert: false, markPx: 2, ink: 0.6, imgContrast: 1.8, imgDetail: 0.8, imgEdge: 0.4, gradType: 'off' };
+  const BASE = Comput.DEFAULTS;
+  const D = { ...BASE, ...ROUND_LOOK, size: 1024, logoSize: 1024, artSize: 1024, logoGrad: 'off', pattern: 'orb', patSeed: ComputPatterns.OFFICIAL_SEED };
+  // every setting from the designer's script: the Logo tab always uses them, whatever else has been changed
   const ORIGINAL_KEYS = ['base', 'baseMarks', 'grainBase', 'growth', 'minGrain', 'maxMarks', 'lightX', 'lightY', 'shadowPacking', 'rimPacking',
     'centreMode', 'centre', 'centreReach', 'lineShare', 'lineLength', 'lineWeight', 'direction', 'radialFrom', 'foreshorten', 'organic', 'wiggle',
-    'clustering', 'gap', 'color', 'background', 'seed'];
-  const LOGO_MAX_MARKS = 600000, LOGO_SIZES = [64, 128, 256, 512, 1024, 2048, 4096, 6144, 8192, 10000], SIZE_MAX = () => (p.source === 'logo' ? 10000 : 8192);
-  // the settings the engine actually gets: the Logo tab is the original logo, whatever else has been changed
+    'clustering', 'gap', 'seed'];
+  const ORB_MAX_MARKS = 600000, SIZE_MAX = 8192;
+  // the logo exports as PNG at three sizes; everything else at any size, as PNG or SVG
+  const LOGO_SIZES = [1024, 4096, 8192], SIZES = [512, 1024, 2048, 4096, 8192], LEVELS = [32, 64, 128, 256, 512, 1024, 2048, 4096];
   function eng() {
     if (p.source !== 'logo') return p;
-    const o = { ...p }; for (const k of ORIGINAL_KEYS) o[k] = D[k];
+    const o = { ...p }; for (const k of ORIGINAL_KEYS) o[k] = BASE[k];
     // the designer's grain: every mark ~1.06 px, as in the shared logo at its own size (growth 0 keeps it there)
-    return Object.assign(o, { source: 'sphere', color: p.logoColor, background: p.logoBg, growth: 0, minGrain: 0.5, maxMarks: LOGO_MAX_MARKS, gradType: 'off' });
+    return Object.assign(o, { source: 'sphere', color: p.logoColor, background: p.logoBg, growth: 0, minGrain: 0.5, maxMarks: ORB_MAX_MARKS, gradType: p.logoGrad, halation: false });
   }
   const CK = () => (p.source === 'logo' ? ['logoColor', 'logoBg'] : ['color', 'background']);
-  // Logo and The Orb: up to 1024 px every mark keeps its ~1 px grain, so it always reads as fine particles.
-  // Above that, the 1024 px render is scaled, so big sizes are identical to it and the pills only show when
-  // you zoom right in. While a slider is being dragged, The Orb previews at 256 px, scaled.
-  const LOGO_MASTER = 1024;   // big enough that the preview never shows a mark above ~1 px on screen
+  // Everything is drawn at 1K, where the marks look right, and bigger sizes are that same picture scaled up, so
+  // the export size only changes the resolution. (The Orb below 1K keeps its ~1 px grain instead, with fewer marks.)
+  // While a slider is being dragged, The Orb previews at 256 px, scaled.
+  const WORK = 1024;
   function scaleResult(r, size) {
     const k = size / r.width, sc = (a) => { const o = new Float64Array(a.length); for (let i = 0; i < a.length; i++) o[i] = a[i] * k; return o; };
     return { ...r, size, width: size, height: Math.round(r.height * k), x: sc(r.x), y: sc(r.y), half: sc(r.half),
       rad: r.rad * k, lw: r.lw * k, grain: r.grain * k, plan: { ...r.plan, size, grain: r.plan.grain * k, radius: r.plan.radius * k } };
   }
+  // level: one detail level of a responsive SVG. It is drawn at its own size with marks as big as at 1K, so
+  // a small level has fewer, bigger marks, and what the settings do to each mark is easy to see.
   async function genAt(size, args) {
-    if (p.source !== 'logo' && p.source !== 'sphere') return ENG.gen({ p, size, ...args });
-    const logo = p.source === 'logo', draft = !logo && !!(args.opt && args.opt.draft);
-    const at = Math.min(size, draft ? 256 : LOGO_MASTER);
-    const base = args.p || p, P = logo ? eng() : { ...base, maxMarks: Math.max(base.maxMarks, LOGO_MAX_MARKS) };
-    const r = await ENG.gen({ ...args, p: P, size: at, opt: { ...(args.opt || {}), draft: logo ? false : draft } });
+    const base = args.p || p;
+    if (p.source === 'pattern' && args.level) return patternLevel(base, size);
+    if (args.level && p.source !== 'sphere') return ENG.gen({ ...args, p: { ...base, size: WORK }, size });
+    if (p.source === 'pattern') return scaleResult(ComputPatterns.make(base.pattern, base.patSeed), size);
+    const ball = p.source === 'logo' || p.source === 'sphere', logo = p.source === 'logo', draft = !logo && !!(args.opt && args.opt.draft);
+    const at = ball ? Math.min(size, draft ? 256 : WORK) : WORK;
+    const P = logo ? eng() : ball ? { ...base, maxMarks: Math.max(base.maxMarks, ORB_MAX_MARKS) } : { ...base, size: WORK, growth: 0 };
+    const r = await ENG.gen({ ...args, p: P, size: at, opt: { ...(args.opt || {}), draft } });
     return at === size ? r : scaleResult(r, size);
   }
-  const fileKind = () => ({ sphere: 'orb', logo: 'logo', scene: 'scene' }[p.source] || 'illustration');
+  const fileKind = () => (p.source === 'pattern' ? 'pattern-' + ComputPatterns.PATTERNS.find((q) => q.key === p.pattern).name.toLowerCase().replace(/ /g, '-') : { sphere: 'orb', logo: 'logo', scene: 'scene' }[p.source] || 'illustration');
+  const seedNow = () => (p.source === 'pattern' ? p.patSeed : eng().seed);
   const POS = new Set(Comput.POSITION_KEYS), TONE = new Set(Comput.TONE_KEYS), GRAD = new Set(Comput.GRAD_KEYS);
-  const SIZES = [32, 64, 128, 256, 512, 1024, 2048, 4096];
-  const KEY = 'comput.v5';
+  const KEY = 'comput.v6';
   let p = { ...D };
-  let ui = { mode: 'single', view: 'fit', fmt: 'elements', lods: [128, 512, 2048], rspW: 512 };
+  let ui = { mode: 'single', view: 'fit', lods: [128, 512, 2048], rspW: 512 };
   try {
-    let s = JSON.parse(localStorage.getItem(KEY) || 'null');
-    if (!s) { // The Orb now keeps a fine 1 px grain at every size, like the Logo tab
-      s = JSON.parse(localStorage.getItem('comput.v4') || 'null');
-      if (s && s.p && s.p.growth === 0.5) s.p.growth = D.growth;
-    }
-    if (!s) { // a short-lived version pinned the original to 512 px, which lost the particle look: back to 96
-      s = JSON.parse(localStorage.getItem('comput.v3') || 'null');
-      if (s && s.p && s.p.base === 512) s.p.base = D.base;
-    }
-    if (!s) { // carry over settings from the last version; the original logo's marks are pure black
-      s = JSON.parse(localStorage.getItem('comput.v2') || 'null');
-      if (s && s.p && s.p.color === '#111111') s.p.color = D.color;
-    }
-    if (!s) { // carry over settings from the first version
-      s = JSON.parse(localStorage.getItem('comput.v1') || 'null');
-      if (s && s.p) { if (!(s.p.centre < 100)) { s.p.centreMode = 'off'; s.p.centre = D.centre; } }
-    }
+    const s = JSON.parse(localStorage.getItem(KEY) || 'null');
     if (s) { p = { ...D, ...s.p }; ui = { ...ui, ...s.ui }; }
+    else {   // the last version: keep the scene and the logo's colours, start everything else from the new look
+      const o = JSON.parse(localStorage.getItem('comput.v5') || 'null');
+      if (o && o.p) { for (const k of ['scene', 'logoColor', 'logoBg']) if (o.p[k]) p[k] = o.p[k]; ui.sel = o.ui && o.ui.sel; }
+    }
   } catch (e) {}
   // Comput always opens on the Logo tab; every other setting is kept as it was left
-  p.source = 'logo'; ui.mode = 'single'; if (p.size > 10000) p.size = 10000;
+  if (p.source !== 'logo') p.artSize = p.size;
+  p.source = 'logo'; ui.mode = 'single'; if (!LOGO_SIZES.includes(p.logoSize)) p.logoSize = 1024; p.size = p.logoSize;
+  if (p.gradType !== 'off' && !Comput.gradKind(p)) p.gradType = 'off';
+  // the logo and everything else each keep their own export size
+  function setSource(v) {
+    if (v === p.source) return;
+    rspResults = []; rspShown = null; $('rspImg').removeAttribute('src');
+    if (p.source === 'logo') { p.logoSize = p.size; p.size = p.artSize; } else if (v === 'logo') { p.artSize = p.size; p.size = p.logoSize; }
+    p.source = v;
+  }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ p, ui })); } catch (e) {} queueHistory(); };
   // ---------- undo / redo ----------
   // A snapshot of every setting (including the scene) is kept once a change settles:
@@ -575,6 +563,7 @@ textarea.ask:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px
     p = { ...D, ...JSON.parse(s0.p) }; ui.sel = Math.max(-1, Math.min(s0.sel ?? -1, (p.scene?.shapes?.length || 0) - 1));
     if (p.background !== 'none') lastBg = p.background;
     if ('img' in s0 && s0.img !== IMG) { IMG = s0.img; showImg(IMG); keepImg(IMG); }
+    if (p.source === 'logo' && ui.mode !== 'single') { ui.mode = 'single'; applyMode(); }
     syncHistory(); changed(p.size !== keepSize ? 'size' : 'all');
     toast(step < 0 ? 'Undone' : 'Redone');
   }
@@ -624,7 +613,7 @@ textarea.ask:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px
       ['baseMarks', 'Marks at base size', 500, 12000, 50, int, 'sphere'],
       ['grainBase', 'Mark size at base', 30, 160, 1, (v) => `1/${Math.round(v)}`, 'sphere'],
       ['minGrain', 'Smallest mark', 0.3, 3, 0.05, (v) => `${(+v).toFixed(2)} px`, 'sphere'],
-      ['maxMarks', 'Most marks', 10000, 400000, 5000, int],
+      ['maxMarks', 'Most marks', 10000, 400000, 5000, int, 'image scene'],
     ],
     fineRows: [
       ['lineWeight', 'Pill weight', 0.3, 1.2, 0.01, (v) => `${(+v).toFixed(2)}×`],
@@ -650,6 +639,7 @@ textarea.ask:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px
     }
   }
 
+  const GRAD_HOME = { linear: [0.2, 0.2, 0.8, 0.8], radial: [0.5, 0.5, 0.94, 0.5] };
   function seg(host, opts, get, set) {
     const el = $(host);
     if (opts) el.innerHTML = opts.map(([v, t]) => `<button data-v="${v}" aria-pressed="false">${t}</button>`).join('');
@@ -662,17 +652,13 @@ textarea.ask:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px
       if (v === 'halo' && p.centreMode !== 'halo') p.centre = 0;   // a halo: nothing left in the middle
       p.centreMode = v; changed('centreMode');
     }),
-    seg('gradSeg', [['off', 'Off'], ['linear', 'Linear'], ['radial', 'Radial'], ['angular', 'Angular']], () => p.gradType, (v) => {
-      if (v !== p.gradType && v !== 'off') {   // each type starts from handles that suit it
-        const home = { linear: [0.2, 0.2, 0.8, 0.8], radial: [0.5, 0.5, 0.94, 0.5], angular: [0.5, 0.5, 0.5, 0.06] }[v];
-        [p.gradAX, p.gradAY, p.gradBX, p.gradBY] = home;
-      }
-      p.gradType = v; if (v !== 'off') ui.gradEdit = true; changed('gradType');
+    seg('gradSeg', [['linear', 'Linear'], ['radial', 'Radial']], () => p.gradType, (v) => {
+      if (v !== p.gradType) [p.gradAX, p.gradAY, p.gradBX, p.gradBY] = GRAD_HOME[v];   // each shape starts from handles that suit it
+      p.gradType = v; ui.gradEdit = true; changed('gradType');
     }),
-    seg('srcSeg', [['logo', 'Logo'], ['sphere', 'The Orb'], ['scene', 'Scene'], ['image', 'Picture']], () => p.source, (v) => {
-      p.source = v;
+    seg('srcSeg', [['logo', 'Logo'], ['sphere', 'The Orb'], ['scene', 'Scene'], ['image', 'Picture'], ['pattern', 'Pattern']], () => p.source, (v) => {
+      setSource(v);
       if (v === 'logo' && ui.mode !== 'single') { ui.mode = 'single'; save(); applyMode(); }
-      if (p.size > SIZE_MAX()) p.size = SIZE_MAX();
       if (v === 'scene' && !['burst', 'follow', 'rings', 'flow'].includes(p.imgDirection)) p.imgDirection = 'burst';
       changed('source');
     }),
@@ -684,7 +670,6 @@ textarea.ask:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px
     seg('fromSeg', [['centre', 'Centre'], ['light', 'Light spot']], () => p.radialFrom, (v) => { p.radialFrom = v; changed('radialFrom'); }),
     seg('modeSeg', null, () => ui.mode, (v) => { ui.mode = v; save(); applyMode(); }),
     seg('viewSeg', null, () => ui.view, (v) => { ui.view = v; save(); layout(); }),
-    seg('fmtSeg', null, () => ui.fmt, (v) => { ui.fmt = v; save(); }),
   ];
 
   // ---------- light pad ----------
@@ -741,7 +726,7 @@ textarea.ask:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px
     const t = $('thumb'); t.hidden = !im;
     if (im) t.src = im.url; else t.removeAttribute('src');
     $('imgName').textContent = !im ? 'None' : im.name.length > 22 ? im.name.slice(0, 20) + '…' : im.name;
-    $('clearImg').disabled = $('clearImg2').disabled = !im;
+    $('clearImg2').disabled = !im;
   }
   // what reloading the page brings back: the picture, the sample, or nothing
   function keepImg(im) {
@@ -760,10 +745,8 @@ textarea.ask:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px
     IMG = null; showImg(null); keepImg(null); changed('image'); save();
     toast('Picture cleared. Undo brings it back.');
   }
-  $('clearImg').addEventListener('click', clearImage);
   $('clearImg2').addEventListener('click', clearImage);
   $('pick2').addEventListener('click', () => $('file').click());
-  $('sample2').addEventListener('click', () => $('useSample').click());
   async function loadFile(file) {
     if (!file || !/^image\//.test(file.type)) return toast('Choose a PNG, JPG, WebP or SVG image');
     const url = URL.createObjectURL(file);
@@ -772,7 +755,7 @@ textarea.ask:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px
       // a new picture no longer matches the old normal map
       if (NMAP) { setNormals(null, false); if (p.normalSource === 'file') { p.normalSource = 'none'; if (['burst', 'follow', 'rings'].includes(p.imgDirection)) p.imgDirection = 'flow'; } }
       setImage(rasterize(el, file.name));
-      if (p.source !== 'image') { p.source = 'image'; changed('source'); }
+      if (p.source !== 'image') { setSource('image'); changed('source'); }
       toast(`Loaded ${file.name}`);
     } catch (e) { toast('Could not read that image. Try a PNG, JPG or WebP.'); }
     finally { URL.revokeObjectURL(url); }
@@ -786,17 +769,17 @@ textarea.ask:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px
     } catch (e) {}
     return null;
   }
-  $('pick').addEventListener('click', () => $('file').click());
+  $('thumb').addEventListener('click', () => $('file').click());
   $('file').addEventListener('change', () => { loadFile($('file').files[0]); $('file').value = ''; });
-  $('useSample').addEventListener('click', () => {
+  $('sample2').addEventListener('click', () => {
     const im = sampleImg(); setNormals(sampleNormals(im), false); setImage(im); toast('Using the sample');
   });
   function sampleNormals(im) { const nm = im.normals; nm.url = normalsUrl(nm); return nm; }
   $('invert').addEventListener('change', () => {
     p.imgInvert = $('invert').checked;
-    // a sensible pairing: light marks on black, dark marks on paper
+    // a sensible pairing: light marks on black, or back to the look
     if (p.imgInvert && p.color === D.color) { p.color = '#ffffff'; p.background = lastBg = '#0a0a0a'; }
-    else if (!p.imgInvert && p.color === '#ffffff' && p.background === '#0a0a0a') { p.color = D.color; p.background = 'none'; }
+    else if (!p.imgInvert && p.color === '#ffffff' && p.background === '#0a0a0a') { p.color = D.color; p.background = lastBg = D.background; }
     changed('imgInvert');
   });
   $('knockout').addEventListener('change', () => { p.imgKnockout = $('knockout').checked; changed('imgKnockout'); });
@@ -853,7 +836,7 @@ textarea.ask:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px
       const el = new Image(); el.src = url; await el.decode();
       setNormals(rasterizeNormals(el, file.name), true);
       p.normalSource = 'file'; if (!['burst', 'follow', 'rings'].includes(p.imgDirection)) p.imgDirection = 'burst';
-      if (p.source !== 'image') p.source = 'image';
+      setSource('image');
       changed('normalSource'); toast(`Loaded normal map ${file.name}`);
     } catch (e) { toast('Could not read that normal map'); }
     finally { URL.revokeObjectURL(url); }
@@ -997,7 +980,6 @@ textarea.ask:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px
     const has = !!SEL();
     $('shapeRows').hidden = !has; $('shapeBtns').hidden = !sc.shapes.length;
     $('dupShape').disabled = $('delShape').disabled = !has;
-    $('shapeHint').textContent = has ? (SEL().hidden ? 'Hidden layer.' : 'Drag on the artboard or adjust below.') : sc.shapes.length ? 'Select a layer to edit.' : 'Add a shape or start from a preset.';
     $('cutRow').hidden = $('nameRow').hidden = !has;
     $('editPts').hidden = !(has && SEL().type === 'custom'); $('editPts').textContent = EDIT && EDIT.i === ui.sel ? 'Done editing points' : 'Edit points';
     if (has && document.activeElement !== $('shapeName')) $('shapeName').value = SEL().name || '';
@@ -1067,7 +1049,7 @@ textarea.ask:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px
   let gpu = null;
   try { gpu = ComputGPU.create($('gl')); } catch (e) { gpu = null; }
   let sceneVer = 0, gpuQueued = false, exactTimer = 0;
-  const outSize = () => { const a = Comput.aspectOf(SC().aspect), W = p.size; return { W, H: Math.max(1, Math.round(W / a)) }; };
+  const outSize = () => { const a = Comput.aspectOf(SC().aspect), W = p.size; return { W, H: Math.max(1, Math.round(Math.round(WORK / a) * (W / WORK))) }; };
   function fitBoard(W, H) {
     const vs = viewScale(W, H), cw = W * vs, ch = H * vs;
     const dpr = Math.min(window.devicePixelRatio || 1, 2.5, 6000 / Math.max(cw, ch));
@@ -1080,18 +1062,17 @@ textarea.ask:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px
     gl.style.width = f.cw + 'px'; gl.style.height = f.ch + 'px';
     cv.style.width = f.cw + 'px'; cv.style.height = f.ch + 'px';
     const wire = ui.sceneView === 'wire';
-    try { gpu.render({ C: Comput, scene: VIS(), p, W, H, pw: f.pw, ph: f.ph, cw: f.cw, mode: wire ? 'wire' : 'render' }); } catch (e) { console.warn(e); gpu = null; return; }
+    try { gpu.render({ C: Comput, scene: VIS(), p: { ...p, markPx: (p.markPx * W) / WORK }, W, H, pw: f.pw, ph: f.ph, cw: f.cw, mode: wire ? 'wire' : 'render' }); } catch (e) { console.warn(e); gpu = null; return; }
     gl.classList.add('on'); cv.style.visibility = 'hidden';
     if (VIS().shapes.length) $('emptyMsg').hidden = true;
     $('boardTag').textContent = `${W} × ${H} PX · VIEW ${Math.round(f.vs * 100)}% · ${wire ? 'WIRE' : 'LIVE'}`;
     drawGizmo();
   }
   function requestGPU() { if (!gpuQueued) { gpuQueued = true; requestAnimationFrame(gpuFrame); } }
-  function showExact() { const gl = $('gl'), cv = $('cv'); cv.style.visibility = ''; gl.classList.remove('on'); }
+  function showExact() { $('cv').style.visibility = MOT.on ? 'hidden' : ''; $('gl').classList.remove('on'); }
   // scene edits: redraw live at once, compute the exact version once things settle
   function sceneTouched(live) {
     sceneVer++;
-    if (MOT.frames || MOT.playing) { stopMotion(true); syncMotion(); }
     if (gpuLive() && ui.sceneView === 'wire') { requestGPU(); busy(false, 'Wire view'); clearTimeout(exactTimer); }
     else if (gpuLive()) {
       requestGPU(); busy(false, 'Live preview');
@@ -1125,14 +1106,10 @@ textarea.ask:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px
   // ----- the Pen: click for a corner, click and drag for a curve, close on the first point -----
   // While drawing, anchors are artboard px: [x, y, inX, inY, outX, outY], handles relative to the anchor.
   let DRAW = null, EDIT = null;
-  const NAV_HINT = $('navHint').textContent;
-  const HINT_DRAW = 'Click for corners, drag for curves · Enter or first point to close · Esc to cancel';
-  const HINT_EDIT = 'Drag points or handles · Click the outline to add · Double-click for corner or curve · Delete to remove · Enter when done';
   const r1 = (v) => Math.round(v * 10) / 10;
   const hasCurve = (P) => P.some((q) => q[2] || q[3] || q[4] || q[5]);
   const canClose = (P) => P.length >= 3 || (P.length === 2 && hasCurve(P));
   function setDrawHint() {
-    $('navHint').textContent = DRAW ? HINT_DRAW : EDIT ? HINT_EDIT : NAV_HINT;
     view.classList.toggle('drawing', !!DRAW); view.classList.toggle('pathedit', !!EDIT);
     const pen = $('addChips').querySelector('[data-k="draw"]'); if (pen) pen.setAttribute('aria-pressed', !!DRAW);
     $('doneEdit').hidden = !EDIT;
@@ -1142,7 +1119,6 @@ textarea.ask:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px
     if (SC().shapes.length >= 24) return toast('A scene can hold up to 24 layers');
     EDIT = null;
     DRAW = { pts: [], drag: null, hover: null }; ui.sel = -1; syncScene(); setDrawHint(); drawGizmo();
-    toast('Click for corners, click and drag for curves');
   }
   function cancelDraw() { DRAW = null; setDrawHint(); drawGizmo(); }
   function finishDraw() {
@@ -1554,13 +1530,13 @@ textarea.ask:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px
   function applySize() {
     clearTimeout(sizeT);
     const v = Math.round(+$('size').value); if (!(v >= 16)) return;
-    const s = Math.min(SIZE_MAX(), v); if (s === p.size) return;
+    const s = Math.min(SIZE_MAX, v); if (s === p.size) return;
     p.size = s; changed('size');
   }
   $('size').addEventListener('input', () => { clearTimeout(sizeT); sizeT = setTimeout(applySize, 700); });
   $('size').addEventListener('change', () => { applySize(); syncAll(); });
   $('size').addEventListener('keydown', (e) => { if (e.key === 'Enter') { applySize(); $('size').blur(); } });
-  $('lodChips').innerHTML = SIZES.map((s) => `<button class="chip" data-s="${s}">${lbl(s)}</button>`).join('');
+  $('lodChips').innerHTML = LEVELS.map((s) => `<button class="chip" data-s="${s}">${lbl(s)}</button>`).join('');
   $('lodChips').addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return; const s = +b.dataset.s;
     const has = ui.lods.includes(s);
@@ -1571,22 +1547,48 @@ textarea.ask:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px
 
   const HEX = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i;
   const full = (h) => (h.length === 4 ? '#' + [...h.slice(1)].map((c) => c + c).join('') : h);
-  $('color').addEventListener('change', () => { const v = $('color').value.trim(); if (HEX.test(v)) { p[CK()[0]] = v; changed('color'); } else syncAll(); });
-  $('colorPick').addEventListener('input', () => { p[CK()[0]] = $('colorPick').value; changed('color'); });
-  let lastBg = p.background === 'none' ? '#2f2f2f' : p.background;
+  const solid = () => { if (p.source === 'logo') p.logoGrad = 'off'; };   // on the Logo tab a colour replaces the gradient
+  $('color').addEventListener('change', () => { const v = $('color').value.trim(); if (HEX.test(v)) { solid(); p[CK()[0]] = v; changed('color'); } else syncAll(); });
+  $('colorPick').addEventListener('input', () => { solid(); p[CK()[0]] = $('colorPick').value; changed('color'); });
+  let lastBg = p.background === 'none' ? D.background : p.background;
   $('bg').addEventListener('change', () => { const v = $('bg').value.trim(); if (HEX.test(v)) { p[CK()[1]] = lastBg = v; changed('background'); } else syncAll(); });
   $('bgPick').addEventListener('input', () => { p[CK()[1]] = lastBg = $('bgPick').value; changed('background'); });
   $('transparent').addEventListener('change', () => { p[CK()[1]] = $('transparent').checked ? 'none' : lastBg; changed('background'); });
-  const COLOURWAYS = [['Black', '#000000', 'none'], ['White', '#ffffff', 'none'], ['Black on white', '#000000', '#ffffff'], ['White on black', '#ffffff', '#000000']];
-  $('logoChips').innerHTML = COLOURWAYS.map(([n], i) => `<button class="chip" data-i="${i}">${n}</button>`).join('');
+  const COLOURWAYS = [['Black', '#000000', 'none'], ['White', '#ffffff', 'none'], ['Black on white', '#000000', '#ffffff'], ['White on black', '#ffffff', '#000000'], ['Sweep', null, 'none', 'sweep']];
+  const isWay = ([, c, bg, g]) => (g ? p.logoGrad === g : p.logoGrad === 'off' && p.logoColor === c && p.logoBg === bg);
+  const swatch = { sweep: `linear-gradient(120deg, ${Comput.BRAND_GRADS.sweep.stops.map((x) => x[1]).join(',')})`, bloom: 'radial-gradient(circle at 50% 62%, #f5bd1a, #fa67a7 35%, #0088f5 70%)',
+    depth: 'radial-gradient(circle, #0088f5 25%, #fa67a7 55%, #f5bd1a 72%)', bands: 'linear-gradient(120deg, #0088f5 50%, #fa67a7 50% 83%, #f5bd1a 83%)' };
+  const sw = (k) => `<i class="sw" style="background:${swatch[k]}"></i>`;
+  $('logoChips').innerHTML = COLOURWAYS.map(([n, , , g], i) => `<button class="chip" data-i="${i}">${g ? sw(g) : ''}${n}</button>`).join('');
   $('logoChips').addEventListener('click', (e) => {
-    const b = e.target.closest('button'); if (!b) return; const [n, c, bg] = COLOURWAYS[+b.dataset.i];
-    p.logoColor = c; p.logoBg = bg; if (bg !== 'none') lastBg = bg; changed('color'); toast(`Colourway: ${n}`);
+    const b = e.target.closest('button'); if (!b) return; const [, c, bg, g] = COLOURWAYS[+b.dataset.i];
+    p.logoGrad = g || 'off'; if (c) { p.logoColor = c; p.logoBg = bg; if (bg !== 'none') lastBg = bg; } changed('color');
   });
+  // the official gradients, or your own
+  const isCustom = () => p.gradType === 'linear' || p.gradType === 'radial';
+  $('gradChips').innerHTML = `<button class="chip" data-g="off">None</button>` + Object.entries(Comput.BRAND_GRADS).map(([k, g]) => `<button class="chip" data-g="${k}">${sw(k)}${g.label}</button>`).join('') + `<button class="chip" data-g="custom">Custom</button>`;
+  $('gradChips').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return; const g = b.dataset.g;
+    if (g === 'custom') { if (isCustom()) return; p.gradType = 'linear'; [p.gradAX, p.gradAY, p.gradBX, p.gradBY] = GRAD_HOME.linear; ui.gradEdit = true; }
+    else p.gradType = g;
+    changed('gradType');
+  });
+  // the six patterns
+  $('patChips').innerHTML = ComputPatterns.PATTERNS.map((q) => `<button class="pat" data-k="${q.key}"><canvas width="292" height="164"></canvas>${q.name}</button>`).join('');
+  $('patChips').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; p.pattern = b.dataset.k; p.patSeed = ComputPatterns.OFFICIAL_SEED; changed('pattern'); });
+  let patsDrawn = '';
+  function drawPats() {   // small pictures in the current colours
+    const key = [p.color, p.background, p.gradType, JSON.stringify(p.gradStops), p.gradAX, p.gradAY, p.gradBX, p.gradBY].join('|'); if (key === patsDrawn) return; patsDrawn = key;
+    $('patChips').querySelectorAll('button').forEach((b) => {
+      const c = b.querySelector('canvas'), ctx = c.getContext('2d'), r = ComputPatterns.make(b.dataset.k, ComputPatterns.OFFICIAL_SEED), k = c.width / r.width;
+      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, c.width, c.height); if (p.background !== 'none') { ctx.fillStyle = p.background; ctx.fillRect(0, 0, c.width, c.height); }
+      ctx.setTransform(k, 0, 0, k, 0, 0); paintMarks(ctx, { ...r, rad: r.rad * 1.6, lw: r.lw * 1.6 }, { E: p });
+    });
+  }
   $('clustering').addEventListener('change', () => { p.clustering = $('clustering').checked; changed('clustering'); });
   $('seed').addEventListener('change', () => { p.seed = Math.max(0, Math.round(+$('seed').value || 0)); changed('seed'); });
-  $('shuffle').addEventListener('click', () => { p.seed = Math.floor(Math.random() * 9999); changed('seed'); });
-  $('reset').addEventListener('click', () => { p = { ...D, size: p.size, source: p.source, scene: clone(Comput.SCENES['zero-one'].scene) }; ui.sel = 0; changed('all'); toast('Settings reset'); });
+  $('shuffle').addEventListener('click', () => { p[p.source === 'pattern' ? 'patSeed' : 'seed'] = Math.floor(Math.random() * 9999); changed('seed'); });
+  $('reset').addEventListener('click', () => { p = { ...D, size: p.size, source: p.source, logoSize: p.logoSize, logoColor: p.logoColor, logoBg: p.logoBg, logoGrad: p.logoGrad, scene: clone(Comput.SCENES['zero-one'].scene) }; ui.sel = 0; changed('all'); toast('Settings reset'); });
   $('theme').addEventListener('click', () => {
     const r = document.documentElement, dark = r.dataset.theme ? r.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
     r.dataset.theme = dark ? 'light' : 'dark';
@@ -1597,20 +1599,22 @@ textarea.ask:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px
   function syncAll() {
     for (const [k, { inp, out, f }] of Object.entries(inputs)) { inp.value = p[k]; out.textContent = f(p[k]); }
     $('size').value = p.size;
-    $('sizeChips').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', +b.dataset.s === p.size));
-    $('lodChips').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', ui.lods.includes(+b.dataset.s)));
     const [ck, bk] = CK(), cv0 = p[ck], bg0 = p[bk];
     $('color').value = cv0; $('colorPick').value = full(cv0);
     const bgv = bg0 === 'none' ? lastBg : bg0;
     $('bg').value = bgv; $('bgPick').value = full(bgv); $('transparent').checked = bg0 === 'none';
     $('bg').disabled = $('bgPick').disabled = bg0 === 'none';
-    $('logoChips').querySelectorAll('button').forEach((b) => { const w = COLOURWAYS[+b.dataset.i]; b.setAttribute('aria-pressed', p.logoColor === w[1] && p.logoBg === w[2]); });
+    $('lodChips').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', ui.lods.includes(+b.dataset.s)));
+    $('logoChips').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', isWay(COLOURWAYS[+b.dataset.i])));
+    $('gradChips').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.g === (isCustom() ? 'custom' : p.gradType)));
+    $('patChips').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.k === p.pattern));
+    if (p.source === 'pattern') drawPats();
+    drawLooks();
     const logo = p.source === 'logo', sizes = logo ? LOGO_SIZES : SIZES;
     if ($('sizeChips').dataset.set !== String(logo)) { $('sizeChips').innerHTML = sizes.map((s) => `<button class="chip" data-s="${s}">${lbl(s)}</button>`).join(''); $('sizeChips').dataset.set = String(logo); }
-    $('size').max = SIZE_MAX();
+    $('sizeChips').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', +b.dataset.s === p.size));
     document.querySelectorAll('[data-nologo]').forEach((el) => { el.hidden = logo; });
-    $('modeSeg').querySelector('[data-v="motion"]').hidden = logo;
-    $('modeSeg').hidden = $('shuffle').hidden = $('fmtSeg').hidden = logo;   // the Logo tab is standardised: one logo, one arrangement
+    $('modeSeg').hidden = $('shuffle').hidden = logo;   // the Logo tab is standardised: one logo, one arrangement
     $('clustering').checked = p.clustering; $('seed').value = p.seed;
     document.querySelectorAll('[data-src]').forEach((el) => { el.hidden = !el.dataset.src.split(' ').includes(p.source); });
     $('sizeLab').textContent = p.source === 'sphere' || p.source === 'logo' ? 'Size' : 'Width';
@@ -1619,11 +1623,11 @@ textarea.ask:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px
     { const halo = p.centreMode === 'halo';   // a halo is a range: centre, middle and edge
       inputs.centreMid.row.hidden = inputs.centreEdge.row.hidden = !halo;
       inputs.centreReach.row.querySelector('label').textContent = halo ? 'Middle position' : 'Spread'; }
-    syncGrad(); if (single && ui.mode === 'single' && !MOT.playing) drawGrad(); else $('gov').innerHTML = '';
+    syncGrad(); if (single && ui.mode === 'single') drawGrad(); else $('gov').innerHTML = '';
     const radialLogo = p.source === 'sphere' && p.direction === 'radial';
     const img = p.source === 'image', scn = p.source === 'scene';
     const form = scn || (img && p.normalSource !== 'none'), lit = scn || (form && p.imgLight === 'light');
-    $('lightMod').hidden = p.source === 'logo' || !(p.source === 'sphere' || scn || (form && p.imgLight !== 'render'));
+    $('lightMod').hidden = !(p.source === 'sphere' || scn || (form && p.imgLight !== 'render'));
     $('imgDirSeg').hidden = !img || form; $('surfDirSeg').hidden = !form;
     $('inflateRows').hidden = !(img && p.normalSource === 'inflate');
     $('nFileRow').hidden = !(img && p.normalSource === 'file');
@@ -1631,13 +1635,12 @@ textarea.ask:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px
     if (scn) syncScene();
     syncDocks();
     if (!gpuLive()) { showExact(); if (typeof ov !== 'undefined') ov.innerHTML = ''; }
-    $('nHint').textContent = { none: 'Add depth so marks follow the form.',
-      inflate: 'Rounds the outline into a 3D form. Best with cut-out PNGs.',
-      file: 'Normal map aligned to the image.' }[p.normalSource] || '';
-    $('toneNote').hidden = !lit;
     for (const k of ['imgBrightness', 'imgContrast', 'imgGamma', 'imgFloor', 'imgCutoff', 'imgDetail']) inputs[k].row.hidden = lit;
     $('nFlip').checked = !!p.normalFlipY;
-    inputs.foreshorten.row.hidden = !(radialLogo || form);
+    inputs.foreshorten.row.hidden = !(radialLogo || (form && p.imgDirection !== 'flow'));
+    inputs.growth.row.hidden = p.source !== 'sphere' && ui.mode !== 'responsive';   // an illustration's grain only varies between detail levels
+    $('halation').checked = !!p.halation && Comput.gradOn(p); $('halRows').hidden = p.source === 'logo' || !$('halation').checked;
+    syncMotion();
     $('fromSeg').hidden = $('fromSeg').previousElementSibling.hidden = !radialLogo;
     drawPad(); syncs.forEach((s) => s());
   }
@@ -1649,12 +1652,14 @@ textarea.ask:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px
   const cache = new Map();
   let job = 0, single = null, rspUrl = null, rspSvgText = '', rspResults = [], timer = 0, finalDue = false;
   function changed(k, live = false) {
-    if (MOT.frames || MOT.playing) { stopMotion(true); syncMotion(); }
     save(); if (k !== 'lightX' && k !== 'iLightX' && !(live && k === 'scene')) syncAll();
     if (k === 'color' || k === 'background' || GRAD.has(k)) {
-      if (single) draw(single);
+      if (single && ui.mode !== 'responsive') show();
       // the live scene preview draws one colour only: with a gradient, show the exact render when it is current
-      if (gpuLive() && $('gl').classList.contains('on')) { if (Comput.gradOn(eng()) && single && single.ver === sceneVer) showExact(); else requestGPU(); } if (rspResults.length) composeRsp(); return; }
+      if (gpuLive() && $('gl').classList.contains('on')) { if (Comput.gradOn(eng()) && single && single.ver === sceneVer) showExact(); else requestGPU(); }
+      if (ui.mode === 'responsive' && rspResults.length) composeRsp();
+      return;
+    }
     if (gpuLive() && k !== 'size' && k !== 'seed') { sceneTouched(live); return; }
     const slow = POS.has(k) || TONE.has(k) || ['all', 'size', 'source', 'image', 'markPx', 'ink', 'normalSource', 'inflateRound', 'normalFlipY', 'scene', 'imgKnockout'].includes(k);
     if (live && slow) { finalDue = true; schedule(true, 30); }
@@ -1669,9 +1674,9 @@ textarea.ask:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px
   }
 
   const isEmpty = () => (p.source === 'scene' && !VIS().shapes.length) || (p.source === 'image' && !IMG);
-  function syncEmpty() { $('export').disabled = $('exportRsp').disabled = $('exportPng').disabled = isEmpty(); }
+  function syncEmpty() { $('export').disabled = $('exportRsp').disabled = $('exportPng').disabled = $('expVideo').disabled = $('motPlay').disabled = isEmpty(); }
   function emptyBoard() {
-    single = null; rspResults = [];
+    single = null; rspResults = []; stopMotion();
     const scn = p.source === 'scene', { W, H } = scn ? outSize() : { W: p.size, H: p.size };
     const cv = $('cv'), f = fitBoard(W, H);
     cv.width = f.pw; cv.height = f.ph; cv.style.width = f.cw + 'px'; cv.style.height = f.ch + 'px';
@@ -1689,8 +1694,6 @@ textarea.ask:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px
     ENG.cancelBelow(my);
     if (!draft) finalDue = false;
     try {
-      const still = ui.mode !== 'responsive';
-      const sizes = still ? [p.size] : ui.lods.slice().sort((a, b) => a - b), out = [];
       const t0 = performance.now();
       if (isEmpty()) { emptyBoard(); return; }
       $('emptyMsg').hidden = true; syncEmpty();
@@ -1705,15 +1708,27 @@ textarea.ask:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px
       if (live && ui.sceneView === 'wire') { requestGPU(); busy(false, 'Wire view'); return; }   // no exact render while in Wire
       if (live) requestGPU();
       const srcs = source();
-      for (let i = 0; i < sizes.length; i++) {
-        const label = live ? 'Refining' : draft ? 'Preview' : still ? 'Computing' : `Level ${i + 1}/${sizes.length}`;
-        const r = await genAt(sizes[i], { opt: { draft }, ...srcs, g: my,
-          onProgress: (f) => { if (performance.now() - t0 > 120) busy(true, `${label} · ${Math.round(((i + f) / sizes.length) * 100)}%`, (i + f) / sizes.length); } });
-        if (cancelled()) return;
-        out.push(r);
+      if (ui.mode === 'responsive') {
+        // the level on screen first, shown at once; the others follow behind it, or wait until a slider is let go
+        const first = wantLevel(ui.rspW), sizes = [first, ...ui.lods.filter((s) => s !== first)].slice(0, draft ? 1 : undefined);
+        const out = [];
+        for (let i = 0; i < sizes.length; i++) {
+          const r = await genAt(sizes[i], { level: true, opt: { draft }, ...srcs, g: my,
+            onProgress: (f) => { if (performance.now() - t0 > 120) busy(true, `${draft ? 'Preview' : `Level ${i + 1}/${sizes.length}`} · ${Math.round(((i + f) / sizes.length) * 100)}%`, (i + f) / sizes.length); } });
+          if (cancelled()) return;
+          out.push(r); rspResults = out.slice().sort((a, b) => a.size - b.size);
+          $('cv').hidden = true; if (i === 0) composeRsp(); else layout();
+        }
+        composeRsp(); busy(false, draft ? 'Preview · full detail on release' : 'Ready');
+        if (draft && finalDue && !dragging()) schedule(false, 0);
+        return;
       }
+      const label = live ? 'Refining' : draft ? 'Preview' : 'Computing';
+      const r = await genAt(p.size, { p: diffusing() ? wholeOrb() : p, opt: { draft }, ...srcs, g: my,
+        onProgress: (f) => { if (performance.now() - t0 > 120) busy(true, `${label} · ${Math.round(f * 100)}%`, f); } });
+      if (cancelled()) return;
       if (live && ver !== sceneVer) return;     // the scene moved on: keep the live preview
-      if (still) { single = out[0]; single.ver = ver; $('emptyMsg').hidden = true; if (!MOT.playing) { draw(single); if (p.source === 'scene') showExact(); } } else { rspResults = out; composeRsp(); }
+      single = r; single.ver = ver; $('emptyMsg').hidden = true; show(); if (p.source === 'scene') showExact();
       reads();
       busy(false, draft ? 'Preview · full detail on release' : 'Ready');
       if (draft && finalDue && !dragging()) schedule(false, 0);
@@ -1729,12 +1744,23 @@ textarea.ask:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px
   document.addEventListener('pointercancel', () => { held = 0; }, true);
   const dragging = () => held > 0;
 
+  // The preview holds only the level on screen, so changes show quickly; the file holds them all.
+  let rspShown = null, rspTimer = 0;
+  const rspReady = () => ui.lods.every((s) => rspResults.some((r) => r.size === s));
   function composeRsp() {
-    rspSvgText = Comput.responsiveSvg(rspResults, eng());
-    if (rspUrl) URL.revokeObjectURL(rspUrl);
-    rspUrl = URL.createObjectURL(new Blob([rspSvgText], { type: 'image/svg+xml' }));
-    $('rspImg').src = rspUrl; layout(); reads();
+    rspShown = null; layout(); reads();
+    clearTimeout(rspTimer);
+    rspSvgText = ''; if (rspReady()) rspTimer = setTimeout(() => { if (ui.mode === 'responsive' && rspReady()) { rspSvgText = Comput.responsiveSvg(rspResults, eng()); reads(); } }, 400);
   }
+  function showLevel(a) {
+    if (a === rspShown) return; rspShown = a;
+    if (rspUrl) URL.revokeObjectURL(rspUrl);
+    rspUrl = URL.createObjectURL(new Blob([Comput.responsiveSvg([a], eng())], { type: 'image/svg+xml' }));
+    $('rspImg').src = rspUrl;
+  }
+
+  // put the finished picture on the artboard: still, or playing
+  function show() { if (ui.mode === 'motion') startMotion(); else draw(single); }
 
   // ---------- drawing ----------
   function viewScale(W, H) {
@@ -1743,40 +1769,41 @@ textarea.ask:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px
     const v = $('view'), w = $('stage').clientWidth - 44, h = v.clientHeight - 60;
     return Math.max(0.02, Math.min(1, w / W, (h > 80 ? h : w * 1.5) / H));
   }
-  // r: a result, or a compact motion frame (hx/hy instead of ux/uy/half); vis: optional per-mark visibility
   // a canvas gradient for the settings in E, in the result's own pixels
   function canvasGrad(ctx, E, g) {
-    const G = E.gradType === 'radial' ? ctx.createRadialGradient(g.ax, g.ay, 0, g.ax, g.ay, Math.hypot(g.bx - g.ax, g.by - g.ay) || 1)
-      : E.gradType === 'angular' ? ctx.createConicGradient(Math.atan2(g.by - g.ay, g.bx - g.ax), g.ax, g.ay)
+    const G = Comput.gradKind(E) === 'radial' ? ctx.createRadialGradient(g.ax, g.ay, 0, g.ax, g.ay, Math.hypot(g.bx - g.ax, g.by - g.ay) || 1)
       : ctx.createLinearGradient(g.ax, g.ay, g.bx, g.by);
     for (const [o, c] of Comput.gradStopsOf(E)) G.addColorStop(o, c);
     return G;
   }
-  function paintMarks(ctx, r, vis, opt = {}) {
-    const E = opt.E || eng(), col = opt.color || E.color, plan = Comput.paintPlan(r, E);
-    if (!plan) return paintSet(ctx, r, vis, opt, col, null);
-    const grad = canvasGrad(ctx, E, plan.g);
-    if (!plan.edge) return paintSet(ctx, r, vis, opt, grad, null);
-    paintSet(ctx, r, vis, opt, col, (i) => !plan.edge[i]);    // halation: the inside keeps the mark colour…
-    paintSet(ctx, r, vis, opt, grad, (i) => plan.edge[i]);    // …and the edges take the gradient
+  function paintMarks(ctx, r, opt = {}) {
+    const E = opt.E || eng(), plan = Comput.paintPlan(r, E);
+    if (!plan) return paintSet(ctx, r, opt, E.color, null);
+    let lit = null;
+    if (plan.edge) {   // halation: the inside keeps the mark colour, the edges take the gradient
+      const dim = []; lit = []; for (let i = 0; i < r.n; i++) (plan.edge[i] ? lit : dim).push(i);
+      paintSet(ctx, r, opt, E.color, dim);
+    }
+    if (plan.g) return paintSet(ctx, r, opt, canvasGrad(ctx, E, plan.g), lit);
+    // Depth: a colour per mark, drawn one colour at a time
+    const lists = plan.cols.map(() => []); for (let i = 0; i < r.n; i++) if (!plan.edge || plan.edge[i]) lists[plan.bins[i]].push(i);
+    plan.cols.forEach((c, b) => { if (lists[b].length) paintSet(ctx, r, opt, c, lists[b]); });
   }
-  // r: a result, or a compact motion frame (hx/hy instead of ux/uy/half); vis: optional per-mark visibility
-  function paintSet(ctx, r, vis, opt, col, keep) {
+  function paintSet(ctx, r, opt, col, only) {
     // drawn in batches: browsers silently drop a single path with hundreds of thousands of parts
-    const { x, y, shape, n, rad } = r, hxA = r.hx, hyA = r.hy, B = 20000;
+    const { x, y, shape, rad } = r, n = only ? only.length : r.n, B = 20000;
     // optional band of rows (PNG strips): skip marks that cannot reach it
     const reach = 8 * rad + (r.lw || 0);   // comfortably more than a circle or half a pill
     const y0 = opt.y0 ?? -Infinity, y1 = opt.y1 ?? Infinity, inBand = (i) => y[i] > y0 - reach && y[i] < y1 + reach;
-    const on = (i) => (!vis || vis[i]) && (!keep || keep(i)) && inBand(i);
     ctx.fillStyle = col; ctx.beginPath(); let c = 0;
-    for (let i = 0; i < n; i++) if (shape[i] === 0 && on(i)) {
+    for (let q = 0; q < n; q++) { const i = only ? only[q] : q; if (shape[i] !== 0 || !inBand(i)) continue;
       ctx.moveTo(x[i] + rad, y[i]); ctx.arc(x[i], y[i], rad, 0, 6.2832);
       if (++c === B) { ctx.fill(); ctx.beginPath(); c = 0; }
     }
     ctx.fill();
     ctx.strokeStyle = col; ctx.lineWidth = r.lw; ctx.lineCap = 'round'; ctx.beginPath(); c = 0;
-    for (let i = 0; i < n; i++) if (shape[i] === 1 && on(i)) {
-      const hx = hxA ? hxA[i] : r.ux[i] * r.half[i], hy = hyA ? hyA[i] : r.uy[i] * r.half[i];
+    for (let q = 0; q < n; q++) { const i = only ? only[q] : q; if (shape[i] !== 1 || !inBand(i)) continue;
+      const hx = r.ux[i] * r.half[i], hy = r.uy[i] * r.half[i];
       ctx.moveTo(x[i] - hx, y[i] - hy); ctx.lineTo(x[i] + hx, y[i] + hy);
       if (++c === B) { ctx.stroke(); ctx.beginPath(); c = 0; }
     }
@@ -1786,7 +1813,7 @@ textarea.ask:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px
   // ---------- gradient: handles on the canvas, and the bar in the Colour panel ----------
   const gov = $('gov');
   // in a scene the handles show when no shape is selected, so they never sit on a shape's own handles
-  const gradShown = () => Comput.gradOn(eng()) && ui.gradEdit !== false && ui.mode === 'single' && !!single && !MOT.playing &&
+  const gradShown = () => p.source !== 'logo' && isCustom() && ui.gradEdit !== false && ui.mode === 'single' && !!single &&
     (p.source !== 'scene' || (!SEL() && !DRAW && !editShape()));
   let gdrag = null, graf = 0;   // the handle being dragged
   function gradHandles(on) {
@@ -1801,11 +1828,10 @@ textarea.ask:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px
     const W = single.width, H = single.height, cw = parseFloat($('cv').style.width) || W, ch = parseFloat($('cv').style.height) || H;
     gov.setAttribute('viewBox', `0 0 ${W} ${H}`); gov.style.width = cw + 'px'; gov.style.height = ch + 'px';
     const k = W / cw, g = Comput.gradGeom(p, W, H), R = Math.hypot(g.bx - g.ax, g.by - g.ay), a0 = Math.atan2(g.by - g.ay, g.bx - g.ax);
-    // colour stops sit just beside the line (inside the circle for angular), so the end ones never hide under a handle
-    const off = 15 * k, nx = -Math.sin(a0) * off, ny = Math.cos(a0) * off, Ri = Math.max(R * 0.5, R - off);
+    // colour stops sit just beside the line, so the end ones never hide under a handle
+    const off = 15 * k, nx = -Math.sin(a0) * off, ny = Math.cos(a0) * off;
     const at = (t) => (p.gradType === 'linear' ? [g.ax + (g.bx - g.ax) * t + nx, g.ay + (g.by - g.ay) * t + ny]
-      : p.gradType === 'radial' ? [g.ax + Math.cos(a0) * R * t + nx, g.ay + Math.sin(a0) * R * t + ny]
-      : [g.ax + Math.cos(a0 + t * 6.2832) * Ri, g.ay + Math.sin(a0 + t * 6.2832) * Ri]);
+      : [g.ax + Math.cos(a0) * R * t + nx, g.ay + Math.sin(a0) * R * t + ny]);
     let o = '';
     // the size circle shows only while a handle is held, so it is never mistaken for part of the artwork
     if (p.gradType !== 'linear' && gdrag) o += `<circle class="gl" cx="${g.ax}" cy="${g.ay}" r="${R}"/><circle class="gl2" cx="${g.ax}" cy="${g.ay}" r="${R}"/>`;
@@ -1819,7 +1845,7 @@ textarea.ask:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px
       o += lab(g.ax, g.ay, 'START') + lab(g.bx, g.by, 'END');
     } else {
       o += `<circle class="gh" data-h="a" cx="${g.ax}" cy="${g.ay}" r="${8 * k}"/><circle class="gh" data-h="b" cx="${g.bx}" cy="${g.by}" r="${6.5 * k}"/>`;
-      o += lab(g.ax, g.ay, 'CENTRE') + lab(g.bx, g.by, p.gradType === 'radial' ? 'EDGE' : 'START');
+      o += lab(g.ax, g.ay, 'CENTRE') + lab(g.bx, g.by, 'EDGE');
     }
     gov.innerHTML = o;
   }
@@ -1840,7 +1866,7 @@ textarea.ask:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px
       const lin = p.gradType === 'linear', C = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2];
       if (gdrag.h === 'c' || (gdrag.h === 'a' && !lin)) {   // the centre: the whole gradient moves
         p.gradAX = cl(A[0] + du); p.gradAY = cl(A[1] + dv); p.gradBX = cl(B[0] + du); p.gradBY = cl(B[1] + dv);
-      } else if (!lin) { p.gradBX = cl(u); p.gradBY = cl(v); }   // radial edge / angular start: turn and size
+      } else if (!lin) { p.gradBX = cl(u); p.gradBY = cl(v); }   // radial edge: turn and size
       else if (e.altKey) {                                        // Option/Alt: move just this end
         if (gdrag.h === 'a') { p.gradAX = cl(u); p.gradAY = cl(v); } else { p.gradBX = cl(u); p.gradBY = cl(v); }
       } else {                                                    // a seesaw round the centre: the other end swings the opposite way
@@ -1863,8 +1889,8 @@ textarea.ask:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px
   // the bar: drag a stop along it, click to add one
   const gbar = $('gbar');
   function syncGrad() {
-    const on = Comput.gradOn(p), st = p.gradStops || [], gbar = $('gbar');
-    $('gradBox').hidden = !on || p.source === 'logo';
+    const on = isCustom(), st = p.gradStops || [], gbar = $('gbar');
+    $('gradBox').hidden = !on || p.source === 'logo'; if (!on) return;
     if (ui.gstop == null || ui.gstop >= st.length) ui.gstop = 0;
     const sorted = Comput.gradStopsOf(p);
     gbar.style.background = `linear-gradient(90deg, ${sorted.map(([o, c]) => `${c} ${Math.round(o * 1000) / 10}%`).join(', ')})`;
@@ -1872,7 +1898,6 @@ textarea.ask:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px
     const c = (st[ui.gstop] || [0, '#000000'])[1];
     if (document.activeElement !== $('gstop')) $('gstop').value = c;
     $('gstopPick').value = full(c); $('gstopDel').disabled = st.length <= 2;
-    $('halation').checked = !!p.halation; $('halRows').hidden = !p.halation;
     $('gradEdit').checked = ui.gradEdit !== false;
   }
   let bdrag = null;
@@ -1894,17 +1919,20 @@ textarea.ask:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px
   $('gstop').addEventListener('change', () => { const v = $('gstop').value.trim(); if (HEX.test(v)) setStop(v); else syncGrad(); });
   $('gstopPick').addEventListener('input', () => setStop($('gstopPick').value));
   $('gstopDel').addEventListener('click', () => { if (p.gradStops.length <= 2) return; p.gradStops = p.gradStops.filter((_, i) => i !== ui.gstop); ui.gstop = 0; changed('gradStops'); });
-  $('halation').addEventListener('change', () => { p.halation = $('halation').checked; changed('halation'); });
+  $('halation').addEventListener('change', () => {
+    p.halation = $('halation').checked; if (p.halation && !Comput.gradOn(p)) p.gradType = 'sweep';   // it needs a gradient to glow with
+    changed('halation');
+  });
   $('gradEdit').addEventListener('change', () => gradHandles($('gradEdit').checked));
   // a click on the artboard that isn't on a handle hides them (handles stop their own clicks), and so does Esc
-  $('board').addEventListener('pointerdown', () => { if (Comput.gradOn(eng()) && ui.gradEdit !== false) gradHandles(false); });
+  $('board').addEventListener('pointerdown', () => { if (gradShown()) gradHandles(false); });
   document.addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape' || !Comput.gradOn(eng()) || ui.gradEdit === false || DRAW || editShape()) return;
+    if (e.key !== 'Escape' || !gradShown()) return;
     if (e.target.closest && e.target.closest('input, textarea, select')) return;
     gradHandles(false);
   });
 
-  function draw(r, vis) {
+  function draw(r) {
     const W = r.width, H = r.height;
     const cv = $('cv'), vs = viewScale(W, H), cw = W * vs, ch = H * vs;
     const dpr = Math.min(window.devicePixelRatio || 1, 6000 / Math.max(cw, ch));
@@ -1915,10 +1943,9 @@ textarea.ask:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, pw, ph);
     const bg = eng().background; if (bg !== 'none') { ctx.fillStyle = bg; ctx.fillRect(0, 0, pw, ph); }
     ctx.setTransform(k, 0, 0, k, 0, 0);
-    paintMarks(ctx, r, vis);
+    paintMarks(ctx, r);
     $('view').classList.toggle('scene', p.source === 'scene' && ui.mode === 'single');
-    if (!vis && !r.hx) drawGizmo();
-    if (!vis && !r.hx) drawGrad(); else $('gov').innerHTML = '';
+    drawGizmo(); drawGrad();
     $('boardTag').textContent = `${W} × ${H} PX · VIEW ${Math.round(vs * 100)}%`;
   }
 
@@ -1928,19 +1955,24 @@ textarea.ask:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px
   const fromW = (w) => Math.round(((Math.log(w) - RW0) / (RW1 - RW0)) * 1000);
   $('rspW').addEventListener('input', () => { ui.rspW = toW(+$('rspW').value); save(); layout(); reads(); });
 
-  function activeLevel(w) {
-    const t = Comput.thresholds(rspResults.map((r) => r.size));
+  function wantLevel(w) {
+    const l = ui.lods.slice().sort((a, b) => a - b), t = Comput.thresholds(l);
     let i = 0; while (i < t.length && w >= t[i]) i++;
-    return rspResults[i];
+    return l[i];
+  }
+  // that level, or the closest one drawn so far
+  function activeLevel(w) {
+    const want = wantLevel(w);
+    return rspResults.slice().sort((a, b) => Math.abs(Math.log(a.size / want)) - Math.abs(Math.log(b.size / want)))[0];
   }
 
   function layout() {
     $('view').classList.toggle('one', ui.view === 'one');
-    if (ui.mode !== 'responsive') { if (single && !MOT.playing) draw(single); return; }
+    if (ui.mode !== 'responsive') { if (single) show(); return; }
     const w = ui.rspW; $('rspW').value = fromW(w); $('rspWOut').textContent = `${w} PX`;
     const img = $('rspImg'), r0 = rspResults[0];
     img.style.width = w + 'px'; img.style.height = (r0 ? Math.round((w * r0.height) / r0.width) : w) + 'px';
-    const a = rspResults.length ? activeLevel(w) : null;
+    const a = rspResults.length ? activeLevel(w) : null; if (a) showLevel(a);
     $('boardTag').textContent = a ? `DRAWN AT ${w} PX · DETAIL LEVEL ${a.size} PX` : 'BUILDING…';
   }
 
@@ -1949,18 +1981,18 @@ textarea.ask:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px
   function reads() {
     const el = $('reads');
     const cell = (k, v) => `<div><span class="lab mute">${k}</span><span class="v">${v}</span></div>`;
-    if (ui.mode !== 'responsive') {
-      if (!single) { el.innerHTML = ''; return; }
-      const r = single;
-      el.innerHTML = cell('Size', r.width === r.height ? `${r.width} px` : `${r.width} × ${r.height}`) + cell('0s', fmtN(r.circles)) + cell('1s', fmtN(r.lines)) +
-        cell('Mark size', `${r.grain.toFixed(2)} px`) + cell('Seed', String(p.seed).padStart(3, '0'));
-    } else {
+    if (ui.mode === 'responsive') {
       if (!rspResults.length) { el.innerHTML = ''; return; }
       const a = activeLevel(ui.rspW), tot = rspResults.reduce((s, r) => s + r.circles + r.lines, 0);
-      el.innerHTML = cell('Levels', rspResults.map((r) => r.size).join(' / ')) +
+      el.innerHTML = cell('Levels', ui.lods.slice().sort((x, y) => x - y).join(' / ')) +
         cell('Showing', `${a.size} px level`) + cell('Mark size now', `${((a.grain * ui.rspW) / a.size).toFixed(2)} px`) +
-        cell('Total marks', fmtN(tot)) + cell('File', kb(new Blob([rspSvgText]).size));
+        (rspReady() ? cell('Total marks', fmtN(tot)) : '') + (rspSvgText ? cell('File', kb(new Blob([rspSvgText]).size)) : '');
+      return;
     }
+    if (!single) { el.innerHTML = ''; return; }
+    const r = single;
+    el.innerHTML = cell('Size', r.width === r.height ? `${r.width} px` : `${r.width} × ${r.height}`) + cell('0s', fmtN(r.circles)) + cell('1s', fmtN(r.lines)) +
+      cell('Mark size', `${r.grain.toFixed(2)} px`) + cell('Seed', String(seedNow()).padStart(3, '0'));
   }
 
   function syncDocks() {
@@ -1968,16 +2000,15 @@ textarea.ask:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px
     $('sceneBar').hidden = $('sceneDock').hidden = !(p.source === 'scene' && one);
     $('imgDock').hidden = !(p.source === 'image' && one);
     $('clearScene').disabled = !SC().shapes.length;
-    if (p.source === 'sphere' || p.source === 'logo') $('emptyMsg').hidden = true;
+    if (p.source !== 'scene' && p.source !== 'image') $('emptyMsg').hidden = true;
   }
   function applyMode() {
-    const r = ui.mode === 'responsive', m = ui.mode === 'motion';
-    $('rspCtl').hidden = !r; $('actRsp').hidden = !r; $('actSingle').hidden = r || m;
-    $('motCtl').hidden = $('actMot').hidden = !m;
+    const m = ui.mode === 'motion', r = ui.mode === 'responsive';
+    $('rspCtl').hidden = $('actRsp').hidden = !r; $('cv').hidden = r; $('rspImg').hidden = !r; $('viewSeg').hidden = $('sizeModule').hidden = r;   // a responsive file has detail levels, not a size
+    $('actSingle').hidden = m || r; $('motCtl').hidden = $('actMot').hidden = !m;
     syncDocks();
     if (!gpuLive()) showExact();
-    $('cv').hidden = r; $('rspImg').hidden = !r; $('viewSeg').hidden = r;
-    if (!m) stopMotion(true); else syncMotion();
+    if (!m) stopMotion();
     syncAll(); layout(); reads(); schedule(false, 0);
   }
 
@@ -1996,18 +2027,25 @@ textarea.ask:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px
     toast(`Saved ${filename}`);
   }
   // exports always use full detail, never a draft
-  async function fullResults(sizes) {
-    const out = [];
-    const srcs = source();
-    for (const s of sizes) out.push(await genAt(s, { ...srcs, keep: true }));
-    return out;
+  const fullResult = () => genAt(p.size, { ...source(), keep: true });
+  function patternLevel(base, size) {
+    const r = scaleResult(ComputPatterns.make(base.pattern, base.patSeed), size), k = Math.max(1, WORK / size); if (k === 1) return r;
+    // marks k times bigger, and k² times fewer, so the tone stays the same
+    const R = Comput.rng(base.patSeed + 31), shape = r.shape.slice(); let circles = 0, lines = 0;
+    for (let i = 0; i < r.n; i++) { if (R() * k * k >= 1) shape[i] = -1; else if (shape[i]) lines++; else circles++; }
+    return { ...r, shape, circles, lines, half: r.half.map((h) => h * k), rad: r.rad * k, lw: r.lw * k, grain: r.grain * k };
   }
+  // the colour is part of the name, so a black and a Sweep version never overwrite each other
+  const inkName = (E = eng()) => (Comput.BRAND_GRADS[E.gradType] ? E.gradType : E.gradType !== 'off' ? 'gradient' : { '#000000': 'black', '#ffffff': 'white', '#0088f5': 'blue' }[full(E.color).toLowerCase()] || full(E.color).slice(1));
+  const fileName = (r, ext) => `comput-${fileKind()}-${inkName()}-${r.width}x${r.height}-seed${seedNow()}.${ext}`;
   $('export').addEventListener('click', async () => {
+    if (isEmpty() || p.source === 'logo') return;
     busy(true, 'Preparing SVG');
-    const [r] = await fullResults([p.size]); busy(false, 'Ready');
-    saveFile(`comput-${fileKind()}-${r.width}x${r.height}-seed${eng().seed}${ui.fmt === 'compact' && p.source !== 'logo' ? '-web' : ''}.svg`, Comput.svg(r, eng(), p.source === 'logo' ? 'compact' : ui.fmt));
+    const r = await fullResult(); busy(false, 'Ready');
+    // separate, editable shapes while there are few enough to edit; one light path per colour above that
+    saveFile(fileName(r, 'svg'), Comput.svg(r, eng(), r.n > 40000 ? 'compact' : 'elements'));
   });
-  // ---------- PNG, any size: drawn in strips of rows and streamed into the file, so a 10K logo
+  // ---------- PNG, any size: drawn in strips of rows and streamed into the file, so an 8K logo
   // never needs one giant canvas (Safari caps a canvas at about 16 million pixels) ----------
   const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
   function crc32(parts) { let c = 0xffffffff; for (const b of parts) for (let i = 0; i < b.length; i++) c = CRC_T[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
@@ -2018,13 +2056,13 @@ textarea.ask:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px
     return [head, data, tail];
   }
   // small sizes: the marks are smaller than a pixel, so draw big and average down in exact halvings
-  // (each one a 2x2 box filter); the PNG then keeps the logo's true tone at 64 px as at 10K
+  // (each one a 2x2 box filter); the PNG then keeps the true tone at every size
   async function smallPng(r, E) {
     const W = r.width, H = r.height, ss = 2 ** Math.ceil(Math.log2(2048 / W));
     let cv = document.createElement('canvas'); cv.width = W * ss; cv.height = H * ss;
     let ctx = cv.getContext('2d'); ctx.setTransform(ss, 0, 0, ss, 0, 0);
     if (E.background !== 'none') { ctx.fillStyle = E.background; ctx.fillRect(0, 0, W, H); }
-    paintMarks(ctx, r, null, { E });
+    paintMarks(ctx, r, { E });
     for (let w = W * ss, h = H * ss; w > W; ) {
       w /= 2; h /= 2;
       const nx = document.createElement('canvas'); nx.width = w; nx.height = h;
@@ -2041,7 +2079,7 @@ textarea.ask:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px
     if (typeof CompressionStream === 'undefined') {   // older browsers: one canvas, if it fits
       if (W * H > 16e6) throw new Error('too big for this browser');
       cv.height = H; if (E.background !== 'none') { ctx.fillStyle = E.background; ctx.fillRect(0, 0, W, H); }
-      paintMarks(ctx, r, null, { E });
+      paintMarks(ctx, r, { E });
       return await new Promise((res, rej) => cv.toBlob((b) => (b ? res(b) : rej(new Error('PNG failed'))), 'image/png'));
     }
     const cs = new CompressionStream('deflate'), wr = cs.writable.getWriter(), zipped = new Response(cs.readable).arrayBuffer();
@@ -2050,7 +2088,7 @@ textarea.ask:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, W, rows);
       if (E.background !== 'none') { ctx.fillStyle = E.background; ctx.fillRect(0, 0, W, rows); }
       ctx.setTransform(1, 0, 0, 1, 0, -y0);
-      paintMarks(ctx, r, null, { E, y0, y1: y0 + h });
+      paintMarks(ctx, r, { E, y0, y1: y0 + h });
       const px = ctx.getImageData(0, 0, W, h).data, line = W * 4 + 1, raw = new Uint8Array(h * line);   // filter byte 0 per row
       for (let y = 0; y < h; y++) raw.set(px.subarray(y * W * 4, (y + 1) * W * 4), y * line + 1);
       await wr.write(raw);
@@ -2066,47 +2104,43 @@ textarea.ask:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px
     if (isEmpty()) return;
     busy(true, 'Preparing PNG');
     try {
-      const [r] = await fullResults([p.size]), E = eng();
+      const r = await fullResult(), E = eng();
       const blob = await pngOf(r, E, (f) => busy(true, `Drawing PNG · ${Math.round(f * 100)}%`, f));
       busy(false, 'Ready');
-      await saveFile(`comput-${fileKind()}-${r.width}x${r.height}-seed${E.seed}.png`, blob, 'image/png');
-    } catch (e) { console.error(e); busy(false, 'Ready'); toast(String(e.message).includes('too big') ? 'This browser cannot make a PNG that big. Try Chrome, or the SVG.' : 'Could not make the PNG'); }
+      await saveFile(fileName(r, 'png'), blob, 'image/png');
+    } catch (e) { console.error(e); busy(false, 'Ready'); toast(String(e.message).includes('too big') ? 'This browser cannot make a PNG that big. Try Chrome.' : 'Could not make the PNG'); }
   });
   $('exportRsp').addEventListener('click', async () => {
+    if (isEmpty()) return;
     busy(true, 'Preparing SVG');
-    const rs = await fullResults(ui.lods.slice().sort((a, b) => a - b)); busy(false, 'Ready');
-    saveFile(`comput-${fileKind()}-responsive-${rs.map((r) => r.size).join('-')}-seed${eng().seed}.svg`, Comput.responsiveSvg(rs, eng()));
+    const rs = [], srcs = source(); for (const s of ui.lods.slice().sort((a, b) => a - b)) rs.push(await genAt(s, { ...srcs, level: true, keep: true }));
+    busy(false, 'Ready');
+    saveFile(`comput-${fileKind()}-${inkName()}-responsive-${rs.map((r) => r.size).join('-')}-seed${seedNow()}.svg`, Comput.responsiveSvg(rs, eng()));
   });
 
   // ================= looks =================
-  // A look is the shared style: colours, marks and the illustration light. It never touches the
-  // logo's own geometry, light or diffusion.
-  const LOOK_KEYS = ['color', 'background', 'markPx', 'ink', 'lineShare', 'lineLength', 'lineWeight', 'wiggle', 'gap', 'organic',
-    'clustering', 'foreshorten', 'imgEdge', 'imgDetail', 'imgFloor', 'imgContrast', 'imgBrightness', 'imgGamma', 'imgCutoff', 'imgInvert',
-    'iLightX', 'iLightY', 'iShadowPacking', 'iRimPacking', 'growth', 'maxMarks'];
-  const LOOKS = [
-    // the designer's original logo: every setting from their script (exact at 96 px, its own size; bigger stays a fine particle texture)
-    { name: 'Original', original: true },
-    { name: 'Ink', look: { color: '#000000', background: 'none', imgInvert: false, markPx: 2.5, ink: 1, lineShare: 0.6, lineLength: 1.9, imgDetail: 0.6 } },
-    { name: 'Paper', look: { color: '#121312', background: '#ecedea', imgInvert: false } },
-    { name: 'Night', look: { color: '#ffffff', background: '#0a0a0a', imgInvert: true } },
-    { name: 'Fine', look: { markPx: 1.6, ink: 1.05, lineShare: 0.55, lineLength: 1.9 } },
-    { name: 'Bold', look: { markPx: 4, ink: 0.95, lineShare: 0.7, lineLength: 2.1 } },
-    // tuned on a busy black-and-white photograph: lighter mid-tones, finer marks, a soft outline
-    { name: 'Photo', look: { color: '#111111', background: 'none', imgInvert: false, markPx: 1.7, ink: 0.95, imgContrast: 1.5, imgGamma: 1.5,
-      imgEdge: 0.2, imgFloor: 0.02, imgCutoff: 0.05, imgDetail: 0.6, maxMarks: 250000 } },
-    // tuned on a photographed silver coin: light marks on black, only the brightest metal carries marks
-    { name: 'Metal', look: { color: '#ffffff', background: '#0a0a0a', imgInvert: true, markPx: 1.4, ink: 1, imgContrast: 3, imgBrightness: 0.55,
-      imgGamma: 1.4, imgFloor: 0.03, imgCutoff: 0.1, imgEdge: 0.3, lineShare: 0.35, lineLength: 1.6, organic: 0.3, wiggle: 4, gap: 6 } },
-  ];
+  // A look is a set of settings. One is built in; save any others. Saved looks remember the marks, the colours and the
+  // gradient, plus the tab's own light, and on The Orb its centre diffusion too.
+  const STYLE_KEYS = ['color', 'background', 'lineShare', 'lineLength', 'lineWeight', 'wiggle', 'gap', 'organic', 'clustering', 'foreshorten', ...Comput.GRAD_KEYS];
+  const ART_KEYS = ['markPx', 'ink', 'imgEdge', 'imgDetail', 'imgFloor', 'imgContrast', 'imgBrightness', 'imgGamma', 'imgCutoff', 'imgInvert',
+    'iLightX', 'iLightY', 'iShadowPacking', 'iRimPacking', 'maxMarks'];
+  const ORB_KEYS = ['lightX', 'lightY', 'shadowPacking', 'rimPacking', 'centreMode', 'centre', 'centreMid', 'centreEdge', 'centreReach', 'direction', 'radialFrom',
+    'base', 'baseMarks', 'grainBase', 'growth', 'minGrain'];
+  const LOOK_KEYS = [...STYLE_KEYS, ...ART_KEYS, ...ORB_KEYS];
+  const LOOK_WORDS = { centreMode: ['off', 'cross', 'hamburger', 'halo'], direction: ['radial', 'follow', 'vertical'], radialFrom: ['centre', 'light'], gradType: ['off', 'linear', 'radial', ...Object.keys(Comput.BRAND_GRADS)] };
+  const pickKeys = (o, keys) => Object.fromEntries(keys.map((k) => [k, o[k]]));
+  const LOOKS = [{ name: 'Round', look: pickKeys(D, [...STYLE_KEYS, ...ART_KEYS]) }];
   const LOOKS_KEY = 'comput.looks';
   const savedLooks = () => { try { return JSON.parse(localStorage.getItem(LOOKS_KEY) || '[]'); } catch (e) { return []; } };
   const putLooks = (l) => { try { localStorage.setItem(LOOKS_KEY, JSON.stringify(l)); } catch (e) { toast('Could not save in this browser'); } };
   const escHtml = (v) => String(v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  // a look reads as chosen while every setting it holds is still as it left it
+  const isLook = (l) => { const c = cleanLook(l.look), ks = Object.keys(c).filter((k) => p.source !== 'pattern' || k === 'color' || k === 'background' || GRAD.has(k))
+    .filter((k) => isCustom() || !/^grad[SAB]/.test(k)).filter((k) => Comput.gradOn(p) || !/^halation/.test(k)); return ks.length > 0 && ks.every((k) => JSON.stringify(c[k]) === JSON.stringify(p[k])); };
   function drawLooks() {
     const mine = savedLooks();
-    $('lookChips').innerHTML = LOOKS.map((l, i) => `<button class="chip" data-b="${i}">${l.name}</button>`).join('') +
-      mine.map((l, i) => `<button class="chip" data-m="${i}">${escHtml(l.name)}<span class="x" data-del="${i}" aria-label="Delete ${escHtml(l.name)}">×</span></button>`).join('');
+    $('lookChips').innerHTML = LOOKS.map((l, i) => `<button class="chip" data-b="${i}" aria-pressed="${isLook(l)}">${l.name}</button>`).join('') +
+      mine.map((l, i) => `<button class="chip" data-m="${i}" aria-pressed="${isLook(l)}">${escHtml(l.name)}<span class="x" data-del="${i}" aria-label="Delete ${escHtml(l.name)}">×</span></button>`).join('');
   }
   function cleanLook(o) {
     const out = {};
@@ -2117,6 +2151,8 @@ textarea.ask:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px
       else if (typeof d === 'boolean') out[k] = !!v;
       else if (k === 'color' && HEX.test(v)) out[k] = v;
       else if (k === 'background' && (v === 'none' || HEX.test(v))) out[k] = v;
+      else if (LOOK_WORDS[k] && LOOK_WORDS[k].includes(v)) out[k] = v;
+      else if (k === 'gradStops' && Array.isArray(v)) { const st = v.filter((q) => Array.isArray(q) && Number.isFinite(+q[0]) && HEX.test(q[1])).slice(0, 24).map((q) => [+q[0], q[1]]); if (st.length > 1) out[k] = st; }
     }
     return out;
   }
@@ -2125,12 +2161,11 @@ textarea.ask:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px
     if (del) { mine.splice(+del.dataset.del, 1); putLooks(mine); drawLooks(); return; }
     const b = e.target.closest('button'); if (!b) return;
     const l = b.dataset.b !== undefined ? LOOKS[+b.dataset.b] : mine[+b.dataset.m]; if (!l) return;
-    if (l.original) { for (const k of ORIGINAL_KEYS) p[k] = D[k]; changed('all'); toast('Look: Original'); return; }
     Object.assign(p, cleanLook(l.look)); if (p.background !== 'none') lastBg = p.background;
     changed('all'); toast(`Look: ${l.name}`);
   });
   $('saveLook').addEventListener('click', () => {
-    const mine = savedLooks(), look = {}; for (const k of LOOK_KEYS) look[k] = p[k];
+    const mine = savedLooks(), look = JSON.parse(JSON.stringify(pickKeys(p, p.source === 'sphere' ? [...STYLE_KEYS, ...ORB_KEYS] : p.source === 'pattern' ? ['color', 'background', ...Comput.GRAD_KEYS] : [...STYLE_KEYS, ...ART_KEYS])));
     const name = `Look ${String(mine.length + 1).padStart(2, '0')}`; mine.push({ name, look }); putLooks(mine.slice(-24)); drawLooks(); toast(`Saved ${name}`);
   });
   $('exportLib').addEventListener('click', () => {
@@ -2152,11 +2187,9 @@ textarea.ask:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px
     } catch (e) { toast('That file is not a Comput library'); }
   });
 
-  // ================= describe a scene (Claude, in the artifact only) =================
-  // Claude speaks in plain dimensions (width, height, radius...) in scene units; Comput turns
-  // those into its own shape settings, and back again when Claude edits an existing scene.
+  // ================= scenes from a file =================
   const numIn = (v, a, b, d) => { v = +v; return Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : d; };
-  const MAXS = 24, R3 = (v) => Math.round(v * 1000) / 1000;
+  const MAXS = 24;
   const cleanPts = (a) => {
     const all = (Array.isArray(a) ? a : []).filter((v) => Array.isArray(v) && (v.length === 2 || v.length >= 6)).slice(0, 64);
     if (all.length && all[0].length >= 6) {   // Bezier anchors: x, y, then in and out handles
@@ -2165,43 +2198,10 @@ textarea.ask:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px
     }
     const q = all.filter((v) => v.length === 2).map(([u, v]) => [numIn(u, -1.5, 1.5, 0), numIn(v, -1.5, 1.5, 0)]); return q.length >= 3 ? q : undefined;
   };
-  const TYPE_IN = { drawn: 'custom', custom: 'custom', box: 'cube', cube: 'cube', sphere: 'sphere', ellipsoid: 'sphere', cylinder: 'cylinder', disc: 'cylinder', ring: 'ring', torus: 'ring', capsule: 'capsule', pill: 'capsule' };
-  function toWorld(sh) {
-    const s0 = sh.size, q = sh.q ?? 0.5, w = sh.w ?? 1, h = sh.h ?? 1, d = sh.d ?? 1;
-    const o = { name: sh.name, type: sh.type === 'cube' ? 'box' : sh.type, x: R3(sh.x), y: R3(sh.y), z: R3(sh.z) };
-    if (sh.type === 'cube') Object.assign(o, { width: R3(1.6 * w * s0), height: R3(1.6 * (0.25 + 1.5 * q) * h * s0), depth: R3(1.6 * d * s0), round: R3(sh.round ?? 0.0875) });
-    else if (sh.type === 'cylinder') Object.assign(o, { radius: R3(0.8 * w * s0), height: R3(1.6 * (0.2 + 1.6 * q) * h * s0), round: R3(sh.round ?? 0.0625) });
-    else if (sh.type === 'ring') Object.assign(o, { radius: R3(0.8 * w * s0), tube: R3((0.08 + 0.4 * q) * h * s0) });
-    else if (sh.type === 'capsule') Object.assign(o, { radius: R3(0.42 * w * s0), length: R3(2 * (1.4 * q * h * s0 + 0.42 * w * s0)) });
-    else if (sh.type === 'custom') Object.assign(o, { type: 'drawn', width: R3(2 * w * s0), height: R3(2 * h * s0), depth: R3(0.5 * d * s0), inflate: R3(sh.round ?? 0.6), points: sh.pts });
-    else Object.assign(o, { width: R3(2 * w * s0), height: R3(2 * h * s0), depth: R3(2 * d * s0) });
-    Object.assign(o, { rx: Math.round(sh.rx || 0), ry: Math.round(sh.ry || 0), rz: Math.round(sh.rz || 0) });
-    if (sh.cut) o.cut = true;
-    if (sh.hidden) o.hidden = true;
-    return o;
-  }
-  function fromWorld(x) {
-    const type = TYPE_IN[String(x.type || '').toLowerCase()]; if (!type) return null;
-    const L = (v, d) => numIn(v, 0.004, 4, d);
-    const sh = { type, x: numIn(x.x, -3, 3, 0), y: numIn(x.y, -2, 2, 0), z: numIn(x.z, -2, 2, 0), size: 1, q: 0.5,
-      rx: numIn(x.rx, -180, 180, 0), ry: numIn(x.ry, -180, 180, 0), rz: numIn(x.rz, -180, 180, 0) };
-    if (type === 'custom') { const pts = cleanPts(x.points || x.pts); if (!pts) return null;
-      Object.assign(sh, { pts, w: L(x.width, 0.6) / 2, h: L(x.height, 0.6) / 2, d: L(x.depth, 0.15) / 0.5, round: numIn(x.inflate ?? x.round, 0, 1, 0.6) }); }
-    else if (type === 'cube') Object.assign(sh, { w: L(x.width, 0.5) / 1.6, h: L(x.height, 0.5) / 1.6, d: L(x.depth, 0.5) / 1.6, round: numIn(x.round, 0, 0.95, 0.15) });
-    else if (type === 'cylinder') Object.assign(sh, { w: L(x.radius, 0.2) / 0.8, h: L(x.height, 0.3) / 1.6, round: numIn(x.round, 0, 0.95, 0.1) });
-    else if (type === 'ring') Object.assign(sh, { w: L(x.radius, 0.3) / 0.8, h: L(x.tube, 0.06) / 0.28 });
-    else if (type === 'capsule') { const r = L(x.radius, 0.1), len = Math.max(2 * r, L(x.length, 0.5)); Object.assign(sh, { w: r / 0.42, h: Math.max(0, len / 2 - r) / 0.7 }); }
-    else { const r = x.radius != null ? L(x.radius, 0.2) : null; Object.assign(sh, r ? { w: r, h: r, d: r } : { w: L(x.width, 0.4) / 2, h: L(x.height, 0.4) / 2, d: L(x.depth, 0.4) / 2 }); }
-    if (x.cut) sh.cut = true;
-    if (x.hidden) sh.hidden = true;
-    if (x.name) sh.name = String(x.name).slice(0, 24);
-    return sh;
-  }
-  // accepts Comput's own scene format (saved scenes, the team library) or Claude's plain-dimension one
+  // a scene from a library file, made safe to open
   function cleanScene(d) {
     const raw = Array.isArray(d.shapes) ? d.shapes : [];
-    const plain = raw.some((x) => x && ['width', 'height', 'depth', 'radius', 'length', 'tube'].some((k) => k in x));
-    const shapes = (plain ? raw.map(fromWorld) : raw.filter((x) => x && Comput.SHAPES[x.type]).map((x) => {
+    const shapes = raw.filter((x) => x && Comput.SHAPES[x.type]).map((x) => {
       const o = { type: x.type, x: numIn(x.x, -3, 3, 0), y: numIn(x.y, -2, 2, 0), z: numIn(x.z, -2, 2, 0), size: numIn(x.size, 0.04, 1.5, 0.35),
         q: numIn(x.q, 0, 1, 0.5), rx: numIn(x.rx, -180, 180, 0), ry: numIn(x.ry, -180, 180, 0), rz: numIn(x.rz, -180, 180, 0) };
       for (const k of ['w', 'h', 'd']) if (x[k] != null) o[k] = numIn(x[k], 0.02, 4, 1);
@@ -2209,248 +2209,140 @@ textarea.ask:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px
       if (x.cut) o.cut = true; if (x.hidden) o.hidden = true; if (x.name) o.name = String(x.name).slice(0, 24);
       if (x.type === 'custom') o.pts = cleanPts(x.pts);
       return o;
-    })).filter(Boolean).slice(0, MAXS);
+    }).slice(0, MAXS);
     return { aspect: FRAMES.includes(d.aspect) ? d.aspect : '4:5', melt: numIn(d.melt, 0, 0.4, 0), ground: numIn(d.ground, 0, 1, 0.6),
       yaw: numIn(d.yaw, -180, 180, 0), pitch: numIn(d.pitch, 0, 80, 12), zoom: numIn(d.zoom, 0.2, 8, 1), panX: numIn(d.panX, -4, 4, 0), panY: numIn(d.panY, -4, 4, 0), shapes };
   }
-  // Claude is reached only inside the Claude artifact, on the viewer's own Claude plan (sample).
-  // Elsewhere (brangic.studio) the feature stays hidden, so nothing ever spends API credit.
-  let sampleFn = null, aiCtl = null, aiSees = false, aiTier = 'default', aiCheckTier = 'quick';
-  const AI_NOTE = 'Builds the scene from a description. Can take a minute.';
-  (window.claude && window.claude.use ? window.claude.use('sample').catch(() => null) : Promise.resolve(null)).then(async (fn) => {
-    sampleFn = fn; $('aiBox').hidden = !fn;
-    if (!fn) return;
-    const lim = await fn.limits().catch(() => null);
-    aiSees = !!(lim && lim.images); aiTier = !lim || !lim.modelTiers || lim.modelTiers.includes('complex') ? 'complex' : 'default';
-    aiCheckTier = !lim || !lim.modelTiers || lim.modelTiers.includes('quick') ? 'quick' : 'default';
-    $('aiNote').textContent = AI_NOTE + ' Uses your Claude account.';
-  });
-  // the three steps: build on the capable tier, check the render on the quick tier, fix only if needed
-  const AI = {
-    build: (want, signal) => sampleFn.json(ComputPrompts.build(want, currentWorld()), { signal, modelTier: aiTier }),
-    check: (want, parts, shot, signal) => sampleFn.json(ComputPrompts.check(want, parts), { signal, modelTier: aiCheckTier, images: [shot] }),
-    fix: (want, first, issues, signal) => sampleFn.json(ComputPrompts.fix(want, first, issues), { signal, modelTier: aiTier }),
-  };
-  const AI_GUIDE = ComputPrompts.GUIDE;
-  const currentWorld = () => ({ aspect: SC().aspect, yaw: SC().yaw, pitch: SC().pitch, zoom: SC().zoom ?? 1, ground: SC().ground, melt: SC().melt, light: { x: p.iLightX, y: p.iLightY }, shapes: SC().shapes.map(toWorld) });
-  function applyAiScene(d) {
-    const sc = cleanScene(d || {});
-    if (!sc.shapes.length) throw { code: 'empty' };
-    p.scene = sc; if (d.light) { p.iLightX = numIn(d.light.x, -1, 1, p.iLightX); p.iLightY = numIn(d.light.y, -1, 1, p.iLightY); }
-    ui.sel = -1; changed('scene');
-  }
-  // what the live preview shows right now, on a solid background, for Claude to look at
-  async function snapshot() {
-    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-    const gl = $('gl'); if (!gl.classList.contains('on') || !gl.width) return null;
-    const c = document.createElement('canvas'); c.width = gl.width; c.height = gl.height; const x = c.getContext('2d');
-    x.fillStyle = p.background === 'none' ? '#ffffff' : p.background; x.fillRect(0, 0, c.width, c.height); x.drawImage(gl, 0, 0);
-    return new Promise((r) => c.toBlob(r, 'image/jpeg', 0.9));
-  }
-  $('aiGo').addEventListener('click', async () => {
-    const want = $('aiText').value.trim(); if (!sampleFn) return; if (!want) return toast('Describe the scene first');
-    aiCtl = new AbortController(); $('aiGo').disabled = true; $('aiStop').disabled = false;
-    try {
-      $('aiNote').textContent = 'Designing the object…';
-      const first = await AI.build(want, aiCtl.signal);
-      applyAiScene(first);
-      // A fast, inexpensive model looks at the render and lists what is wrong. The capable model
-      // runs again only when there is something to fix, and it gets the list as text, not the image.
-      const shot = aiSees ? await snapshot() : null;
-      let note = 'Done. Edit the layers on the artboard, or describe a change.';
-      if (shot) {
-        $('aiNote').textContent = 'Checking the result…';
-        const parts = (first.shapes || []).map((x) => x && x.name).filter(Boolean);
-        const verdict = await AI.check(want, parts, shot, aiCtl.signal);
-        const issues = verdict && verdict.ok === false && Array.isArray(verdict.issues) ? verdict.issues.map(String).filter(Boolean).slice(0, 5) : [];
-        if (issues.length) {
-          $('aiNote').textContent = `Fixing ${issues.length} thing${issues.length > 1 ? 's' : ''}…`;
-          applyAiScene(await AI.fix(want, first, issues, aiCtl.signal));
-          note = `Done. Fixed: ${issues.join(' · ')}`;
-        } else note = 'Done. The check found nothing to fix. Edit the layers on the artboard, or describe a change.';
-      }
-      $('aiNote').textContent = note;
-    } catch (e) {
-      const c = e && e.code;
-      if (c === 'not_granted' || c === 'sampling_disabled' || c === 'capability_disabled' || c === 'not_declared') { $('aiBox').hidden = true; $('aiNote').textContent = 'Claude is not available for this artifact.'; }
-      else if (c === 'images_unavailable' || c === 'image_rejected') { aiSees = false; $('aiNote').textContent = 'Built it, but Claude could not look at the result in this view.'; }
-      else $('aiNote').textContent = { cancelled: 'Stopped.', rate_limited: 'Too many requests. Try again in a minute.', invalid_json: 'Claude did not return a scene. Try rephrasing.',
-        empty: 'Claude did not return any shapes. Try rephrasing.', refused: 'Claude declined that request. Try rephrasing.' }[c] || 'Something went wrong. Try again.';
-    } finally { $('aiGo').disabled = false; $('aiStop').disabled = true; aiCtl = null; }
-  });
-  $('aiStop').addEventListener('click', () => aiCtl && aiCtl.abort());
-
   // ================= motion =================
-  // Build up and Diffusion compute the picture once and reveal or hide marks per frame.
-  // Light orbit and Turn recompute every frame, starting from the last frame's marks so they drift
-  // smoothly instead of jumping.
-  const MOTIONS = {
-    build: { label: 'Build up', ok: () => true },
-    light: { label: 'Light orbit', ok: () => p.source !== 'image' || p.normalSource !== 'none' },
-    diffuse: { label: 'Diffusion', ok: () => p.source === 'sphere' },
-    turn: { label: 'Turn', ok: () => p.source === 'scene' },
-  };
-  ui.mot = { type: 'build', seconds: 3, fps: 24, ...(ui.mot || {}) };
-  const MOT = { frames: null, playing: false, raf: 0, job: 0 };
-  $('motSeg').innerHTML = Object.entries(MOTIONS).map(([k, v]) => `<button data-v="${k}" aria-pressed="false">${v.label}</button>`).join('');
-  $('motSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b || b.disabled) return; ui.mot.type = b.dataset.v; save(); stopMotion(true); syncMotion(); });
-  $('motSec').addEventListener('input', () => { ui.mot.seconds = +$('motSec').value; save(); stopMotion(true); syncMotion(); });
-  $('fpsSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; ui.mot.fps = +b.dataset.v; save(); stopMotion(true); syncMotion(); });
+  // Everything plays in real time from the finished picture (src/motion.js): no rendering step.
+  ui.mot = { type: 'density', down: false, alternate: false, low: 0.1, seconds: 4, ...(ui.mot && ui.mot.v === 2 ? ui.mot : {}), v: 2 };
+  // Diffusion belongs to The Orb; anywhere else it falls back to Alt density
+  const motType = () => (ui.mot.type === 'diffuse' && p.source !== 'sphere' ? 'density' : ui.mot.type);
+  const diffusing = () => ui.mode === 'motion' && motType() === 'diffuse';
+  const wholeOrb = () => ({ ...p, centreMode: 'off', ...pickKeys(D, ['centre', 'centreReach', 'centreMid', 'centreEdge']) });   // what it starts from
+  const MOT = { gl: undefined, raf: 0, on: false, paused: false, t: 0, last: 0, busy: false };
+  const motSyncs = [
+    seg('motSeg', [['build', 'Build up'], ['density', 'Alt density'], ['diffuse', 'Diffusion']], () => motType(), (v) => {
+      const was = diffusing(); ui.mot.type = v; MOT.t = 0; save(); syncMotion();
+      if (was !== diffusing()) schedule(false, 0);   // it plays on the whole ball
+    }),
+    seg('motDirSeg', [['across', 'Left to right'], ['down', 'Top to bottom']], () => (ui.mot.down ? 'down' : 'across'), (v) => { ui.mot.down = v === 'down'; save(); }),
+    seg('motAltSeg', [['together', 'Together'], ['alternate', 'Alternate']], () => (ui.mot.alternate ? 'alternate' : 'together'), (v) => { ui.mot.alternate = v === 'alternate'; save(); }),
+  ];
   function syncMotion() {
-    if (!MOTIONS[ui.mot.type].ok()) ui.mot.type = 'build';
-    $('motSeg').querySelectorAll('button').forEach((b) => { b.disabled = !MOTIONS[b.dataset.v].ok(); b.hidden = b.disabled; b.setAttribute('aria-pressed', b.dataset.v === ui.mot.type); });
-    $('fpsSeg').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', +b.dataset.v === ui.mot.fps));
+    const den = motType() === 'density'; $('motSeg').querySelector('[data-v=diffuse]').hidden = p.source !== 'sphere';
+    $('motDirSeg').hidden = $('motAltSeg').hidden = $('motLowRow').hidden = !den;
     $('motSec').value = ui.mot.seconds; $('motSecOut').textContent = `${ui.mot.seconds} S`;
-    const ready = !!MOT.frames;
-    $('expVideo').disabled = $('expFrames').disabled = !ready;
-    $('expAnim').hidden = ui.mot.type !== 'build'; $('expAnim').disabled = !ready;
-    if (!ready) $('motNote').textContent = ui.mot.type === 'light' || ui.mot.type === 'turn'
-      ? 'Render to preview. Frames take a moment to compute.' : 'Render to preview, then export.';
+    $('motLow').value = ui.mot.low; $('motLowOut').textContent = `${Math.round(ui.mot.low * 100)}%`;
+    $('motPlay').textContent = MOT.paused ? 'Play' : 'Pause'; motSyncs.forEach((f) => f());
+    if (MOT.on && MOT.paused) motionFrame();
   }
-  function stopMotion(clear) {
-    MOT.job++; MOT.playing = false; cancelAnimationFrame(MOT.raf);
-    if (clear) MOT.frames = null;
-    if (single && ui.mode !== 'responsive') draw(single);
-  }
-  const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
-  const ONES = (n) => new Float32Array(n).fill(1);
-  function compact(r) {
-    const n = r.n, hx = new Float32Array(n), hy = new Float32Array(n);
-    for (let i = 0; i < n; i++) { hx[i] = r.ux[i] * r.half[i]; hy[i] = r.uy[i] * r.half[i]; }
-    return { x: Float32Array.from(r.x), y: Float32Array.from(r.y), hx, hy, shape: r.shape, n, rad: r.rad, lw: r.lw, grain: r.grain,
-      width: r.width, height: r.height, kind: r.kind, circles: r.circles, lines: r.lines };
-  }
-  // frame i of the current animation: { r, vis }
-  function frameAt(i) {
-    const M = MOT.frames, t = i / M.count;
-    if (M.mode === 'stack') return { r: M.list[i] };
-    const r = M.base, n = r.n, vis = new Uint8Array(n);
-    if (M.type === 'build') {
-      const e = ease(Math.min(1, (i / Math.max(1, M.count - 1)) / 0.8));
-      for (let j = 0; j < n; j++) vis[j] = M.u[j] < e ? 1 : 0;
-    } else {
-      const tri = t < 0.5 ? 2 * t : 2 - 2 * t, c = 100 + (Math.min(99, p.centre) - 100) * ease(tri);
-      const keep = Comput.diffusionKeep(p, c), S = r.width, R0 = 0.44 * S;
-      for (let j = 0; j < n; j++) vis[j] = M.u[j] < keep((r.x[j] - S / 2) / R0, -(r.y[j] - S / 2) / R0) ? 1 : 0;
-    }
-    return { r, vis };
-  }
-  async function renderMotion() {
-    if (isEmpty()) return toast(p.source === 'scene' ? 'Add a shape first' : 'Choose a picture first');
-    const my = ++MOT.job, gone = () => my !== MOT.job;
-    stopMotion(false); MOT.job = my; MOT.frames = null; syncMotion();
-    const type = ui.mot.type, fps = ui.mot.fps, count = Math.max(2, Math.round(ui.mot.seconds * fps));
-    $('motGo').disabled = true;
-    try {
-      if (type === 'build' || type === 'diffuse') {
-        busy(true, 'Preparing', 0.1);
-        const pp = type === 'diffuse' ? { ...p, centreMode: 'off' } : p;
-        const base = p.source === 'sphere' ? await genAt(p.size, { ...source(), keep: true, p: pp })
-          : await ENG.gen({ p: pp, size: p.size, ...source(), keep: true });
-        if (gone()) return;
-        const R = Comput.rng(p.seed + 5), u = new Float32Array(base.n); for (let j = 0; j < base.n; j++) u[j] = R();
-        MOT.frames = { mode: 'mask', type, base, u, count, fps };
-      } else {
-        const list = []; let prev = null, N = null;
-        const lx = p.source === 'sphere' ? 'lightX' : 'iLightX', ly = p.source === 'sphere' ? 'lightY' : 'iLightY';
-        const a0 = Math.atan2(p[ly], p[lx]), rr = Math.max(0.35, Math.hypot(p[lx], p[ly]));
-        const t0 = performance.now();
-        for (let f = 0; f < count; f++) {
-          const t = f / count, pf = { ...p };
-          if (type === 'light') { pf[lx] = rr * Math.cos(a0 + 2 * Math.PI * t); pf[ly] = rr * Math.sin(a0 + 2 * Math.PI * t); }
-          if (type === 'turn') pf.scene = { ...VIS(), yaw: (SC().yaw || 0) + 360 * t };
-          let srcs;
-          if (p.source === 'scene') { const a = Comput.aspectOf(pf.scene.aspect), w = a >= 1 ? 420 : Math.round(420 * a); srcs = { src: { kind: 'scene', scene: VIS(pf.scene), w, h: Math.round(w / a) } }; }
-          else srcs = source();
-          const orb = p.source === 'sphere', at = orb ? Math.min(p.size, LOGO_MASTER) : p.size;
-          let r = await ENG.gen({ p: orb ? { ...pf, maxMarks: Math.max(pf.maxMarks, LOGO_MAX_MARKS) } : pf, size: at, ...srcs, keep: true, opt: { init: prev, fixedN: N, iters: prev ? 3 : undefined, stable: true } });
-          if (gone()) return;
-          const relaxed = r.relaxed; if (at !== p.size) r = scaleResult(r, p.size);
-          r.relaxed = relaxed;
-          prev = r.relaxed; N = r.nAll ?? r.n; list.push(compact(r));
-          const el = (performance.now() - t0) / 1000, left = (el / (f + 1)) * (count - f - 1);
-          busy(true, `Frame ${f + 1}/${count} · about ${Math.ceil(left)} s left`, (f + 1) / count);
-          draw(list[f]);
-        }
-        MOT.frames = { mode: 'stack', type, list, count, fps };
-      }
-      busy(false, 'Ready'); syncMotion(); play();
-      $('motNote').textContent = `${count} frames · ${fps} fps`;
-    } catch (e) {
-      if (!(e instanceof Comput.Cancelled)) { console.error(e); busy(false, 'Error: ' + e.message); }
-    } finally { if (!gone()) $('motGo').disabled = false; else $('motGo').disabled = false; }
-  }
-  function play() {
-    const M = MOT.frames; if (!M) return;
-    MOT.playing = true; const start = performance.now();
+  $('motSec').addEventListener('input', () => { ui.mot.seconds = +$('motSec').value; save(); syncMotion(); });
+  $('motLow').addEventListener('input', () => { ui.mot.low = +$('motLow').value; save(); syncMotion(); });
+  const togglePlay = () => { MOT.paused = !MOT.paused; MOT.last = performance.now(); syncMotion(); };
+  $('motPlay').addEventListener('click', togglePlay);
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== ' ' || ui.mode !== 'motion' || (e.target.closest && e.target.closest('input, textarea, button, summary'))) return;
+    e.preventDefault(); togglePlay();
+  });
+  function stopMotion() { MOT.on = false; cancelAnimationFrame(MOT.raf); $('mv').hidden = true; $('cv').style.visibility = ''; }
+  // load the current picture into the player and keep playing from wherever the loop is
+  function startMotion() {
+    if (MOT.busy || !single) return;
+    if (MOT.gl === undefined) { try { MOT.gl = ComputMotion.create($('mv')); } catch (e) { console.warn(e); MOT.gl = null; } }
+    if (!MOT.gl) { draw(single); toast('Motion needs a browser with WebGL 2'); return; }
+    loadMotion(single);
+    $('ov').innerHTML = ''; $('gov').innerHTML = ''; $('view').classList.remove('scene');
+    $('cv').style.visibility = 'hidden'; $('mv').hidden = false;
+    cancelAnimationFrame(MOT.raf); MOT.on = true; MOT.last = performance.now();
     const tick = (now) => {
-      if (!MOT.playing || ui.mode !== 'motion') return;
-      const i = Math.floor(((now - start) / 1000) * M.fps) % M.count, fr = frameAt(i);
-      draw(fr.r, fr.vis); MOT.raf = requestAnimationFrame(tick);
+      if (!MOT.on) return;
+      if (!MOT.paused) { MOT.t = (MOT.t + (now - MOT.last) / 1000 / ui.mot.seconds) % 1; motionFrame(); }
+      MOT.last = now; MOT.raf = requestAnimationFrame(tick);
     };
-    MOT.raf = requestAnimationFrame(tick);
+    motionFrame(); MOT.raf = requestAnimationFrame(tick);
   }
-  $('motGo').addEventListener('click', renderMotion);
-  const baseName = () => `comput-${p.source === 'sphere' ? 'sphere' : p.source === 'scene' ? 'scene' : 'illustration'}-${ui.mot.type}`;
-  function frameSvg(i) {
-    const fr = frameAt(i), r = fr.r;
-    let res;
-    if (r.hx) res = { ...r, ux: r.hx, uy: r.hy, half: ONES(r.n) };
-    else res = r;
-    if (fr.vis) res = { ...res, shape: res.shape.map((v, j) => (fr.vis[j] ? v : -1)) };
-    let c = 0, l = 0; for (let j = 0; j < res.n; j++) { if (res.shape[j] === 0) c++; else if (res.shape[j] === 1) l++; }
-    return Comput.svg({ ...res, circles: c, lines: l }, p, ui.fmt);
+  function loadMotion(r) {
+    const R = Comput.rng(seedNow() + 5), u = new Float32Array(r.n); for (let j = 0; j < r.n; j++) u[j] = R();
+    MOT.gl.load(r, u, Comput.markColours(r, eng()), Comput.boundsOf(r), diffusing() ? leaveTimes(r, u) : null);
   }
-  function loadZip() {
-    if (window.JSZip) return Promise.resolve(window.JSZip);
-    return new Promise((res, rej) => {
-      const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';
-      sc.onload = () => res(window.JSZip); sc.onerror = () => rej(new Error('zip library did not load')); document.head.appendChild(sc);
-    });
+  // Diffusion: how far through the thinning each mark goes, 0…1 (2 = it stays)
+  function leaveTimes(r, u) {
+    const N = 64, c1 = Math.min(99, p.centre), keeps = Array.from({ length: N + 1 }, (_, i) => Comput.diffusionKeep(p, 100 + (c1 - 100) * (i / N)));
+    const out = new Float32Array(r.n), R0 = 0.44 * r.width;
+    for (let j = 0; j < r.n; j++) {
+      const x = (r.x[j] - r.width / 2) / R0, y = -(r.y[j] - r.height / 2) / R0;
+      if (u[j] < keeps[N](x, y)) { out[j] = 2; continue; }
+      let a = 0, b = N; while (b - a > 1) { const m = (a + b) >> 1; if (u[j] < keeps[m](x, y)) a = m; else b = m; }
+      out[j] = (a + 0.5 + u[j] * 0.5) / N;
+    }
+    return out;
   }
-  $('expFrames').addEventListener('click', async () => {
-    const M = MOT.frames; if (!M) return;
-    try {
-      busy(true, 'Packing frames', 0); const JSZip = await loadZip(), zip = new JSZip();
-      for (let i = 0; i < M.count; i++) { zip.file(`frame-${String(i + 1).padStart(4, '0')}.svg`, frameSvg(i)); if (i % 6 === 0) { busy(true, `Packing frame ${i + 1}/${M.count}`, i / M.count); await new Promise((r) => setTimeout(r, 0)); } }
-      const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 6 } });
-      busy(false, 'Ready'); saveFile(`${baseName()}-${M.count}-frames.zip`, blob, 'application/zip');
-    } catch (e) { busy(false, 'Ready'); toast('Could not pack the frames'); }
-  });
-  $('expAnim').addEventListener('click', () => {
-    const M = MOT.frames; if (!M || M.type !== 'build') return;
-    saveFile(`${baseName()}-${ui.mot.seconds}s.svg`, Comput.buildUpSvg(M.base, p, ui.mot.seconds));
-  });
+  function motionFrame() {
+    if (!single) return;
+    const f = fitBoard(single.width, single.height);
+    for (const c of [$('mv'), $('cv')]) { c.style.width = f.cw + 'px'; c.style.height = f.ch + 'px'; }
+    $('boardTag').textContent = `${single.width} × ${single.height} PX · VIEW ${Math.round(f.vs * 100)}%`;
+    MOT.gl.render(MOT.t, { ...ui.mot, type: motType() }, f.pw, f.ph, eng().background);
+  }
+  // ----- video: every frame drawn exactly, so a loop joins up -----
+  const FPS = 30;
+  let muxer = null;
+  const loadMuxer = () => muxer || (muxer = new Promise((res, rej) => {
+    const el = document.createElement('script'); el.src = 'https://cdn.jsdelivr.net/npm/mp4-muxer@5.2.1/build/mp4-muxer.min.js';
+    el.onload = () => res(window.Mp4Muxer); el.onerror = () => { muxer = null; rej(new Error('mp4-muxer did not load')); }; document.head.appendChild(el);
+  }));
+  async function encoderFor(W, H) {
+    if (!window.VideoEncoder) return null;
+    for (const codec of ['avc1.640034', 'avc1.640033', 'avc1.4d0034', 'avc1.42003e']) {
+      const c = { codec, width: W, height: H, bitrate: Math.min(160e6, Math.round(W * H * FPS * 1.5)), framerate: FPS };   // fine grain needs far more than usual
+      try { if ((await VideoEncoder.isConfigSupported(c)).supported) return c; } catch (e) {}
+    }
+    return null;
+  }
   $('expVideo').addEventListener('click', async () => {
-    const M = MOT.frames; if (!M || typeof MediaRecorder === 'undefined') return toast('This browser cannot record video. Export SVG frames instead.');
-    const mime = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find((t) => MediaRecorder.isTypeSupported(t));
-    if (!mime) return toast('This browser cannot record video. Export SVG frames instead.');
-    const r0 = frameAt(0).r, sc = Math.min(1, 1440 / Math.max(r0.width, r0.height));
-    const cw = Math.round((r0.width * sc) / 2) * 2, ch = Math.round((r0.height * sc) / 2) * 2;
-    const cv = document.createElement('canvas'); cv.width = cw; cv.height = ch; const ctx = cv.getContext('2d');
-    const paint = (i) => {
-      const fr = frameAt(i); ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.fillStyle = p.background === 'none' ? '#ffffff' : p.background; ctx.fillRect(0, 0, cw, ch);
-      ctx.setTransform(cw / r0.width, 0, 0, ch / r0.height, 0, 0); paintMarks(ctx, fr.r, fr.vis);
+    if (!MOT.on || !single || MOT.busy) return;
+    const r = single, m = { ...ui.mot, type: motType() }, N = Math.max(2, Math.round(m.seconds * FPS)), bg = eng().background === 'none' ? '#ffffff' : eng().background;
+    const name = (w, h, ext) => `comput-${fileKind()}-${inkName()}-${{ build: 'build-up', density: 'alt-density', diffuse: 'diffusion' }[m.type]}-${m.seconds}s-${w}x${h}.${ext}`;
+    MOT.busy = true; MOT.on = false; cancelAnimationFrame(MOT.raf); $('expVideo').disabled = true;
+    const cv = document.createElement('canvas'), ctx = cv.getContext('2d');
+    const size = (max) => { const k = Math.min(1, max / Math.max(r.width, r.height)); cv.width = Math.round((r.width * k) / 2) * 2; cv.height = Math.round((r.height * k) / 2) * 2; };
+    const paint = (i) => {   // drawn at twice the size and averaged down, so fine marks stay crisp and even
+      const k = 2 * Math.max(cv.width, cv.height) <= Math.min(4096, MOT.gl.maxSize) ? 2 : 1;
+      MOT.gl.render(m.type === 'build' ? i / (N - 1) : i / N, m, cv.width * k, cv.height * k, bg);
+      ctx.imageSmoothingQuality = 'medium'; ctx.drawImage($('mv'), 0, 0, cv.width, cv.height);
     };
-    const wasPlaying = MOT.playing; MOT.playing = false; cancelAnimationFrame(MOT.raf);
+    const step = (i) => busy(true, `Video · ${Math.round(((i + 1) / N) * 100)}%`, (i + 1) / N);
     try {
-      paint(0);
-      const stream = cv.captureStream(0), track = stream.getVideoTracks()[0], chunks = [];
-      const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 16e6 });
-      rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
-      const done = new Promise((res) => { rec.onstop = res; });
-      rec.start();
-      for (let i = 0; i < M.count; i++) {
-        paint(i); track.requestFrame && track.requestFrame();
-        busy(true, `Recording ${i + 1}/${M.count}`, (i + 1) / M.count);
-        await new Promise((res) => setTimeout(res, 1000 / M.fps));
+      let config = null, M = null;
+      for (const max of [3840, 2880, 2160, 1920]) { size(max); config = await encoderFor(cv.width, cv.height); if (config) break; }   // the biggest the encoder takes
+      if (config) M = await loadMuxer().catch(() => null);
+      if (config && M) {
+        const mux = new M.Muxer({ target: new M.ArrayBufferTarget(), video: { codec: 'avc', width: cv.width, height: cv.height, frameRate: FPS }, fastStart: 'in-memory' });
+        let err = null; const enc = new VideoEncoder({ output: (c, meta) => mux.addVideoChunk(c, meta), error: (e) => { err = e; } });
+        enc.configure(config);
+        for (let i = 0; i < N && !err; i++) {
+          paint(i);
+          const vf = new VideoFrame(cv, { timestamp: Math.round((i * 1e6) / FPS), duration: Math.round(1e6 / FPS) });
+          enc.encode(vf, { keyFrame: i === 0 }); vf.close(); step(i);
+          do { await new Promise((ok) => setTimeout(ok, 0)); } while (enc.encodeQueueSize > 4);
+        }
+        if (err) throw err;
+        await enc.flush(); mux.finalize();
+        await saveFile(name(cv.width, cv.height, 'mp4'), new Blob([mux.target.buffer], { type: 'video/mp4' }), 'video/mp4');
+      } else {   // browsers without an encoder: record it as it plays
+        const mime = typeof MediaRecorder === 'undefined' ? null : ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find((t) => MediaRecorder.isTypeSupported(t));
+        if (!mime) { toast('This browser cannot make video. Try Chrome.'); return; }
+        size(1440); paint(0);
+        const stream = cv.captureStream(0), track = stream.getVideoTracks()[0], chunks = [], rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 24e6 });
+        rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+        const done = new Promise((ok) => { rec.onstop = ok; }); rec.start(); const t0 = performance.now();
+        for (let i = 0; i < N; i++) { paint(i); if (track.requestFrame) track.requestFrame(); step(i); await new Promise((ok) => setTimeout(ok, Math.max(0, t0 + ((i + 1) * 1000) / FPS - performance.now()))); }
+        rec.stop(); await done; const type = mime.split(';')[0];
+        await saveFile(name(cv.width, cv.height, type === 'video/mp4' ? 'mp4' : 'webm'), new Blob(chunks, { type }), type);
       }
-      rec.stop(); await done; busy(false, 'Ready');
-      const ext = mime.startsWith('video/mp4') ? 'mp4' : 'webm';
-      saveFile(`${baseName()}-${ui.mot.seconds}s.${ext}`, new Blob(chunks, { type: mime.split(';')[0] }), mime.split(';')[0]);
-    } catch (e) { console.error(e); busy(false, 'Ready'); toast('Could not record the video'); }
-    finally { if (wasPlaying) play(); }
+    } catch (e) { console.error(e); toast('Could not make the video'); }
+    finally { MOT.busy = false; $('expVideo').disabled = false; busy(false, 'Ready'); if (ui.mode === 'motion') show(); else stopMotion(); }
   });
 
   let tt = 0;
@@ -2463,7 +2355,7 @@ textarea.ask:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px
     IMG = im; showImg(im);
     setNormals(saved ? await restoreNormals() : sampleNormals(im), !!saved);
     if (p.normalSource === 'file' && !NMAP) p.normalSource = 'none';
-    drawLooks(); syncAll(); applyMode();
+    syncAll(); applyMode();
     HIST.stack = [{ p: JSON.stringify(p), sel: ui.sel, img: IMG }]; HIST.idx = 0; HIST.ready = true; syncHistory();
   })();
 })();
