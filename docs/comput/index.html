@@ -501,7 +501,7 @@ const Comput = (() => {
     gap: 9,              // % of grain (0.5px at the original 5.5px grain)
     // colour
     color: '#000000', background: 'none', seed: 3,   // the shared logo: pure black on transparent
-    logoColor: '#000000', logoBg: 'none',            // the Logo tab's own colours (the app's; the engine ignores them)
+    logoColor: '#080c10', logoBg: 'none',            // the Logo tab's own colours (the app's; the engine ignores them)
     // gradient colour: one of Round's four, or your own
     gradType: 'off',     // 'off', 'sweep', 'bloom', 'depth', 'bands' (official), or 'linear' / 'radial' (your own)
     gradStops: [[0, '#0088f5'], [0.5, '#fa67a7'], [1, '#f5bd1a']],   // your own: [position 0…1, colour]
@@ -2782,6 +2782,7 @@ void main(){
   } catch (e) {}
   // Comput always opens on the Logo tab; every other setting is kept as it was left
   if (p.source !== 'logo') p.artSize = p.size;
+  { const to = { '#000000': '#080c10', '#ffffff': '#fafbfd' }; for (const k of ['logoColor', 'logoBg']) if (to[p[k]]) p[k] = to[p[k]]; }   // colourways saved before the brand values
   p.source = 'logo'; ui.mode = 'single'; if (!LOGO_SIZES.includes(p.logoSize)) p.logoSize = 1024; p.size = p.logoSize;
   if (p.gradType !== 'off' && !Comput.gradKind(p)) p.gradType = 'off';
   // the logo and everything else each keep their own export size
@@ -3815,7 +3816,8 @@ void main(){
   $('stopSw').addEventListener('click', (e) => { const c = swPick(e); if (c) setStop(c); });
   function swSync(id, v) { $(id).querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', !!v && v !== 'none' && full(v).toLowerCase() === b.dataset.c)); }
   $('transparent').addEventListener('change', () => { p[CK()[1]] = $('transparent').checked ? 'none' : lastBg; changed('background'); });
-  const COLOURWAYS = [['Black', '#000000', 'none'], ['White', '#ffffff', 'none'], ['Black on white', '#000000', '#ffffff'], ['White on black', '#ffffff', '#000000']];
+  // the brand's Black #080C10 and White #FAFBFD
+  const COLOURWAYS = [['Black', '#080c10', 'none'], ['White', '#fafbfd', 'none'], ['Black on white', '#080c10', '#fafbfd'], ['White on black', '#fafbfd', '#080c10']];
   const isWay = ([, c, bg]) => p.logoColor === c && p.logoBg === bg;
   const swatch = { sweep: `linear-gradient(120deg, ${Comput.BRAND_GRADS.sweep.stops.map((x) => x[1]).join(',')})`, bloom: 'radial-gradient(circle at 50% 62%, #f5bd1a, #fa67a7 35%, #0088f5 70%)',
     depth: 'radial-gradient(circle, #0088f5 25%, #fa67a7 55%, #f5bd1a 72%)', bands: 'linear-gradient(120deg, #0088f5 50%, #fa67a7 50% 83%, #f5bd1a 83%)' };
@@ -4361,7 +4363,9 @@ void main(){
     return { ...r, shape, circles, lines, half: r.half.map((h) => h * k), rad: r.rad * k, lw: r.lw * k, grain: r.grain * k };
   }
   // the colour is part of the name, so a black and a Sweep version never overwrite each other
-  const inkName = (E = eng()) => backOn() ? p.backdrop : (Comput.BRAND_GRADS[E.gradType] ? E.gradType : E.gradType !== 'off' ? 'gradient' : { '#000000': 'black', '#ffffff': 'white', '#0088f5': 'blue' }[full(E.color).toLowerCase()] || full(E.color).slice(1));
+  const COL_NAMES = { '#080c10': 'black', '#fafbfd': 'white', '#000000': 'black', '#ffffff': 'white', '#0088f5': 'blue', '#fa67a7': 'pink', '#f5bd1a': 'yellow' }, colName = (c) => COL_NAMES[full(c).toLowerCase()] || full(c).slice(1);
+  const inkName = (E = eng()) => backOn() ? p.backdrop : (Comput.BRAND_GRADS[E.gradType] ? E.gradType : E.gradType !== 'off' ? 'gradient' : colName(E.color))
+    + (p.source === 'logo' && E.background !== 'none' ? '-on-' + colName(E.background) : '');   // the logo's colourways each get their own file
   const fileName = (r, ext) => `comput-${fileKind()}-${inkName()}-${r.width}x${r.height}${backOn() && !p.patOn ? "" : `-seed${seedNow()}`}.${ext}`;
   $('export').addEventListener('click', async () => {
     if (isEmpty() || p.source === 'logo') return;
