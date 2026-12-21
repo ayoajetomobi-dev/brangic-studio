@@ -104,7 +104,6 @@ input[type=range]:focus-visible { outline: 1px dashed var(--ink); outline-offset
 .pat { border: 0; background: none; padding: 0; cursor: pointer; text-align: left; font-size: 11.5px; display: flex; flex-direction: column; gap: 5px }
 .pat canvas { display: block; width: 100%; aspect-ratio: 16 / 9; border-radius: 10px; background: var(--board); outline: 1px solid var(--rule) }
 .pat[aria-pressed=true] canvas { outline: 2px solid var(--ink) }
-.pats.off .pat canvas { opacity: .3 }
 .board.pan { cursor: grab } .board.pan:active { cursor: grabbing }
 .pat:focus-visible { outline: 1px dashed var(--ink); outline-offset: 3px; border-radius: 10px }
 /* layers: top of the list is drawn first; a cut carves the layers above it */
@@ -266,7 +265,7 @@ details.more[open] > summary .pm::before { content: "–" } details.more:not([op
       </section>
 
       <section class="mod" data-src="pattern">
-        <div class="mod-h" style="align-items:center"><span class="lab">Pattern</span><label class="toggle" id="patOnRow"><input type="checkbox" id="patOn" aria-label="Pattern on"></label></div>
+        <div class="mod-h" style="align-items:center"><span class="lab" id="patLab">Pattern</span><label class="toggle" id="patOnRow"><input type="checkbox" id="patOn" aria-label="Pattern on"></label></div>
         <div class="pats" id="patChips"></div>
       </section>
 
@@ -2753,13 +2752,15 @@ void main(){
   function backOn() { return p.source === 'pattern' && ComputBackdrops.has(p.backdrop); }
   // the point of the design kept in the middle of a frame narrower than 16:9
   function focusOf(base) { const g = ComputBackdrops.GRADS.find((q) => q.key === base.backdrop); return base.gradFocus || (g ? [g.fx, g.fy] : [0.5, 0.5]); }
+  // over a gradient the pattern is always Action, as in the designs; on a plain colour, any of the six
+  const patKey = (base) => (backOn() ? 'action' : base.pattern);
   // a pattern at its frame; the size is the long side
   function patternAt(base, size) {
-    const r0 = ComputPatterns.make(base.pattern, base.patSeed, base.frame, ...focusOf(base));
+    const r0 = ComputPatterns.make(patKey(base), base.patSeed, base.frame, ...focusOf(base));
     const r = scaleResult(r0, r0.width >= r0.height ? size : Math.round((size * r0.width) / r0.height));
     return backOn() && !base.patOn ? { ...r, n: 0, circles: 0, lines: 0 } : r;
   }
-  const fileKind = () => (p.source === 'pattern' ? backOn() && !p.patOn ? 'gradient' : 'pattern-' + ComputPatterns.PATTERNS.find((q) => q.key === p.pattern).name.toLowerCase().replace(/ /g, '-') : { sphere: 'orb', logo: 'logo', scene: 'scene' }[p.source] || 'illustration');
+  const fileKind = () => (p.source === 'pattern' ? backOn() && !p.patOn ? 'gradient' : 'pattern-' + ComputPatterns.PATTERNS.find((q) => q.key === patKey(p)).name.toLowerCase().replace(/ /g, '-') : { sphere: 'orb', logo: 'logo', scene: 'scene' }[p.source] || 'illustration');
   const seedNow = () => (p.source === 'pattern' ? p.patSeed : eng().seed);
   const POS = new Set(Comput.POSITION_KEYS), TONE = new Set(Comput.TONE_KEYS), GRAD = new Set(Comput.GRAD_KEYS);
   const KEY = 'comput.v6';
@@ -3828,10 +3829,11 @@ void main(){
     .map(([k, t]) => `<button class="chip" data-b="${k}">${k === 'none' ? '' : '<span class="sw"></span>'}${t}</button>`).join('');
   ComputBackdrops.ready.then(() => {
     $('backChips').querySelectorAll('.sw').forEach((el) => { el.style.background = `url(${ComputBackdrops.thumb(el.parentNode.dataset.b)}) center / cover`; });
-    patsDrawn = ''; if (p.source === 'pattern') { drawPats(); if (backOn()) schedule(false, 0); }
+    if (backOn()) schedule(false, 0);
   });
   $('backChips').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return;
     p.backdrop = b.dataset.b; p.gradFocus = null; if (p.backdrop === 'none') p.patOn = true;
+    else p.patSeed = ComputPatterns.OFFICIAL_SEED;   // the arrangement in the designs
     if (backOn() && ui.mode !== 'single') { ui.mode = 'single'; applyMode(); }
     changed('backdrop'); });
   $('patOn').addEventListener('change', () => { p.patOn = $('patOn').checked; changed('patOn'); });
@@ -3854,14 +3856,11 @@ void main(){
   }
   let patsDrawn = '';
   function drawPats() {   // small pictures in the current colours
-    const key = [backOn() && p.backdrop, ComputBackdrops.loaded, p.color, p.background, p.gradType, JSON.stringify(p.gradStops), p.gradAX, p.gradAY, p.gradBX, p.gradBY].join('|'); if (key === patsDrawn) return; patsDrawn = key;
+    const key = [p.color, p.background, p.gradType, JSON.stringify(p.gradStops), p.gradAX, p.gradAY, p.gradBX, p.gradBY].join('|'); if (key === patsDrawn) return; patsDrawn = key;
     $('patChips').querySelectorAll('button').forEach((b) => {
       const c = b.querySelector('canvas'), ctx = c.getContext('2d'), r = ComputPatterns.make(b.dataset.k, ComputPatterns.OFFICIAL_SEED), k = c.width / r.width;
       const big = { ...r, rad: r.rad * 1.6, lw: r.lw * 1.6 };
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, c.width, c.height);
-      if (backOn() && paintBack(ctx, { ...big, n: 0 }, k, 0, c.height, c.height, { u0: 0, v0: 0, uw: 1, vh: 1 })) {   // white, so the small picture reads
-        ctx.setTransform(k, 0, 0, k, 0, 0); paintMarks(ctx, { ...r, rad: r.rad * 2.4, lw: r.lw * 2.4 }, { E: { ...p, color: '#ffffff', gradType: 'off', halation: false } }); return;
-      }
       if (p.background !== 'none') { ctx.fillStyle = p.background; ctx.fillRect(0, 0, c.width, c.height); }
       ctx.setTransform(k, 0, 0, k, 0, 0); paintMarks(ctx, big, { E: p });
     });
@@ -3889,7 +3888,7 @@ void main(){
     $('logoChips').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', isWay(COLOURWAYS[+b.dataset.i])));
     $('gradChips').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.g === (isCustom() ? 'custom' : p.gradType)));
     $('patChips').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.k === p.pattern));
-    if (p.source === 'pattern') drawPats();
+    if (p.source === 'pattern' && !backOn()) drawPats();
     drawLooks();
     const logo = p.source === 'logo', sizes = logo ? LOGO_SIZES : SIZES;
     if ($('sizeChips').dataset.set !== String(logo)) { $('sizeChips').innerHTML = sizes.map((s) => `<button class="chip" data-s="${s}">${lbl(s)}</button>`).join(''); $('sizeChips').dataset.set = String(logo); }
@@ -3904,7 +3903,7 @@ void main(){
       $('lookMod').hidden = logo || bd; $('colourMod').hidden = bd; $('export').hidden = logo || bd;
       if (bd) $('modeSeg').hidden = true;
       $('shuffle').hidden = logo || (bd && !p.patOn);
-      $('patOnRow').hidden = !bd; $('patOn').checked = !bd || p.patOn; $('patChips').classList.toggle('off', bd && !p.patOn);
+      $('patOnRow').hidden = !bd; $('patOn').checked = !bd || p.patOn; $('patChips').hidden = bd; $('patLab').textContent = bd ? 'Action pattern' : 'Pattern';
       $('backChips').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.b === (bd ? p.backdrop : 'none')));
       $('board').classList.toggle('pan', bd && p.frame !== '16:9' && ui.mode === 'single');
     }
@@ -4341,7 +4340,7 @@ void main(){
   // exports always use full detail, never a draft
   const fullResult = () => genAt(p.size, { ...source(), keep: true });
   function patternLevel(base, size) {
-    const r = scaleResult(ComputPatterns.make(base.pattern, base.patSeed, base.frame, ...focusOf(base)), size), k = Math.max(1, WORK / size); if (k === 1) return r;
+    const r = scaleResult(ComputPatterns.make(patKey(base), base.patSeed, base.frame, ...focusOf(base)), size), k = Math.max(1, WORK / size); if (k === 1) return r;
     // marks k times bigger, and k² times fewer, so the tone stays the same
     const R = Comput.rng(base.patSeed + 31), shape = r.shape.slice(); let circles = 0, lines = 0;
     for (let i = 0; i < r.n; i++) { if (R() * k * k >= 1) shape[i] = -1; else if (shape[i]) lines++; else circles++; }
@@ -4435,7 +4434,7 @@ void main(){
   });
 
   // ================= looks =================
-  // A look is a set of settings. One is built in; save any others. Saved looks remember the marks, the colours and the
+  // A look is a set of settings. Two are built in (Round, and Product for the product illustrations); save any others. Saved looks remember the marks, the colours and the
   // gradient, plus the tab's own light, and on The Orb its centre diffusion too.
   const STYLE_KEYS = ['color', 'background', 'lineShare', 'lineLength', 'lineWeight', 'wiggle', 'gap', 'organic', 'clustering', 'foreshorten', ...Comput.GRAD_KEYS];
   const ART_KEYS = ['markPx', 'ink', 'imgEdge', 'imgDetail', 'imgFloor', 'imgContrast', 'imgBrightness', 'imgGamma', 'imgCutoff', 'imgInvert',
@@ -4445,7 +4444,12 @@ void main(){
   const LOOK_KEYS = [...STYLE_KEYS, ...ART_KEYS, ...ORB_KEYS];
   const LOOK_WORDS = { centreMode: ['off', 'cross', 'hamburger', 'halo'], direction: ['radial', 'follow', 'vertical'], radialFrom: ['centre', 'light'], gradType: ['off', 'linear', 'radial', ...Object.keys(Comput.BRAND_GRADS)] };
   const pickKeys = (o, keys) => Object.fromEntries(keys.map((k) => [k, o[k]]));
-  const LOOKS = [{ name: 'Round', look: pickKeys(D, [...STYLE_KEYS, ...ART_KEYS]) }];
+  // Product: the brand designer's look for the product illustrations (black marks, clear background)
+  const PRODUCT_LOOK = { color: '#000000', background: 'none', gradType: 'off', halation: false, markPx: 1.4, ink: 1.52,
+    lineShare: 0.57, lineLength: 1.9, lineWeight: 0.8, wiggle: 6, gap: 9, organic: 0.6, clustering: true, foreshorten: 0.4,
+    imgEdge: 0.6, imgDetail: 1.58, imgFloor: 0.01, imgContrast: 1.69, imgBrightness: 0.58, imgGamma: 2.65, imgCutoff: 0.5, imgInvert: false,
+    iLightX: -0.25, iLightY: 0.45, iShadowPacking: 5, iRimPacking: 4, growth: 0, maxMarks: 120000 };
+  const LOOKS = [{ name: 'Round', look: pickKeys(D, [...STYLE_KEYS, ...ART_KEYS]) }, { name: 'Product', look: PRODUCT_LOOK }];
   const LOOKS_KEY = 'comput.looks';
   const savedLooks = () => { try { return JSON.parse(localStorage.getItem(LOOKS_KEY) || '[]'); } catch (e) { return []; } };
   const putLooks = (l) => { try { localStorage.setItem(LOOKS_KEY, JSON.stringify(l)); } catch (e) { toast('Could not save in this browser'); } };
