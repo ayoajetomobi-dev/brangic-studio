@@ -82,6 +82,10 @@ input[type=range]:focus-visible { outline: 1px dashed var(--ink); outline-offset
 .field input[type=color] { width: 26px; height: 26px; padding: 0; border-radius: 50%; overflow: hidden; flex: none; cursor: pointer }
 .field input[type=color]::-webkit-color-swatch-wrapper { padding: 0 } .field input[type=color]::-webkit-color-swatch { border: 0; border-radius: 50% }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px }
+.sws { display: flex; gap: 7px; padding: 0 4px }
+.sws button { width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--rule); padding: 0; cursor: pointer; flex: none }
+.sws button[aria-pressed=true] { outline: 1.5px solid var(--ink); outline-offset: 2px }
+.sws button:focus-visible { outline: 1px dashed var(--ink); outline-offset: 2px }
 .toggle { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 12px; cursor: pointer }
 .toggle input { appearance: none; -webkit-appearance: none; width: 34px; height: 20px; border: 1px solid var(--ink); border-radius: 999px; position: relative; cursor: pointer; margin: 0; flex: none }
 .toggle input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 12px; height: 12px; border-radius: 50%; background: var(--ink); transition: left .15s }
@@ -357,6 +361,7 @@ details.more[open] > summary .pm::before { content: "–" } details.more:not([op
           <div class="field"><span class="unit">MARK</span><input id="color" type="text" spellcheck="false" aria-label="Mark colour hex"><input id="colorPick" type="color" aria-label="Pick mark colour"></div>
           <div class="field"><span class="unit">BG</span><input id="bg" type="text" spellcheck="false" aria-label="Background colour hex"><input id="bgPick" type="color" aria-label="Pick background colour"></div>
         </div>
+        <div class="pair"><div class="sws" id="markSw" role="group" aria-label="Brand colours for the marks"></div><div class="sws" id="bgSw" role="group" aria-label="Brand colours for the background"></div></div>
         <label class="toggle">Transparent background<input type="checkbox" id="transparent"></label>
         <div class="group-t" data-nologo>Gradient</div>
         <div class="chips" id="gradChips" role="group" aria-label="Gradient" data-nologo></div>
@@ -367,6 +372,7 @@ details.more[open] > summary .pm::before { content: "–" } details.more:not([op
             <div class="field"><span class="unit">STOP</span><input id="gstop" type="text" spellcheck="false" aria-label="Stop colour hex"><input id="gstopPick" type="color" aria-label="Pick stop colour"></div>
             <button class="btn ghost" id="gstopDel">Remove</button>
           </div>
+          <div class="sws" id="stopSw" role="group" aria-label="Brand colours for this stop" style="margin-top:10px"></div>
           <label class="toggle" style="margin-top:10px">Show handles<input type="checkbox" id="gradEdit"></label>
         </div>
         <label class="toggle" data-nologo>Halation<input type="checkbox" id="halation"></label>
@@ -3801,6 +3807,13 @@ void main(){
   let lastBg = p.background === 'none' ? D.background : p.background;
   $('bg').addEventListener('change', () => { const v = $('bg').value.trim(); if (HEX.test(v)) { p[CK()[1]] = lastBg = v; changed('background'); } else syncAll(); });
   $('bgPick').addEventListener('input', () => { p[CK()[1]] = lastBg = $('bgPick').value; changed('background'); });
+  const BRAND = [['#080c10', 'Black'], ['#fafbfd', 'White'], ['#0088f5', 'Blue'], ['#fa67a7', 'Pink'], ['#f5bd1a', 'Yellow']];
+  for (const id of ['markSw', 'bgSw', 'stopSw']) $(id).innerHTML = BRAND.map(([c, n]) => `<button style="background:${c}" data-c="${c}" title="${n}" aria-label="${n}" aria-pressed="false"></button>`).join('');
+  const swPick = (e) => { const b = e.target.closest('button'); return b && b.dataset.c; };
+  $('markSw').addEventListener('click', (e) => { const c = swPick(e); if (c) { p[CK()[0]] = c; changed('color'); } });
+  $('bgSw').addEventListener('click', (e) => { const c = swPick(e); if (c) { p[CK()[1]] = lastBg = c; changed('background'); } });
+  $('stopSw').addEventListener('click', (e) => { const c = swPick(e); if (c) setStop(c); });
+  function swSync(id, v) { $(id).querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', !!v && v !== 'none' && full(v).toLowerCase() === b.dataset.c)); }
   $('transparent').addEventListener('change', () => { p[CK()[1]] = $('transparent').checked ? 'none' : lastBg; changed('background'); });
   const COLOURWAYS = [['Black', '#000000', 'none'], ['White', '#ffffff', 'none'], ['Black on white', '#000000', '#ffffff'], ['White on black', '#ffffff', '#000000']];
   const isWay = ([, c, bg]) => p.logoColor === c && p.logoBg === bg;
@@ -3884,6 +3897,7 @@ void main(){
     const bgv = bg0 === 'none' ? lastBg : bg0;
     $('bg').value = bgv; $('bgPick').value = full(bgv); $('transparent').checked = bg0 === 'none';
     $('bg').disabled = $('bgPick').disabled = bg0 === 'none';
+    swSync('markSw', cv0); swSync('bgSw', bg0);
     $('lodChips').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', ui.lods.includes(+b.dataset.s)));
     $('logoChips').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', isWay(COLOURWAYS[+b.dataset.i])));
     $('gradChips').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.g === (isCustom() ? 'custom' : p.gradType)));
@@ -4205,7 +4219,7 @@ void main(){
     gbar.innerHTML = st.map(([o, c], i) => `<button class="gk" data-s="${i}" aria-pressed="${i === ui.gstop}" aria-label="Colour stop ${i + 1}" style="left:${o * 100}%;background:${c}"></button>`).join('');
     const c = (st[ui.gstop] || [0, '#000000'])[1];
     if (document.activeElement !== $('gstop')) $('gstop').value = c;
-    $('gstopPick').value = full(c); $('gstopDel').disabled = st.length <= 2;
+    $('gstopPick').value = full(c); $('gstopDel').disabled = st.length <= 2; swSync('stopSw', c);
     $('gradEdit').checked = ui.gradEdit !== false;
   }
   let bdrag = null;
